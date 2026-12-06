@@ -5,8 +5,9 @@
 .DESCRIPTION
     A package can leave winget's community repository without warning, and the Loadout installer then
     fails on it. This asks GitHub whether each package's manifest folder is still in
-    microsoft/winget-pkgs. When some are not, and no open issue already names the same packages, it
-    opens a needs-triage issue.
+    microsoft/winget-pkgs. When some are not, it
+    opens a needs-triage issue. While that issue is open, packages that go missing later are
+    added to it as a comment; there is never more than one open issue.
 
     A rate limit, an outage or any other unclear answer fails the run. It is never reported as a
     missing package.
@@ -55,27 +56,37 @@ If (-Not($Missing)) {
     exit 0
 }
 
-$Title = Get-LoadoutWatchTitle -Id $Missing.Id
-$Body = ConvertTo-LoadoutWatchIssue -Missing $Missing
+# One issue at a time: the title is fixed, and later findings are added to the open issue as comments.
+$Title = "Loadout packages missing from winget"
 Write-Host "$($Missing.Count) of $($Ids.Count) Loadout packages are missing from winget: $($Missing.Id -join ', ')"
 If ($DryRun) {
     Write-Host "----- $Title -----"
-    Write-Host $Body
+    Write-Host (ConvertTo-LoadoutWatchIssue -Missing $Missing)
     exit 0
 }
 
-$Existing = @(& gh issue list --repo $Repository --state open --search "`"$Title`" in:title" --json title --limit 100 | ConvertFrom-Json)
+$Found = @(& gh issue list --repo $Repository --state open --search "`"$Title`" in:title" --json number,title,body,comments --limit 100 | ConvertFrom-Json)
 If ($LASTEXITCODE -ne 0) { throw "Could not list issues (gh exit code $LASTEXITCODE)." }
-If ($Existing | Where-Object { $_.title -eq $Title }) {
-    Write-Host "An open issue already names these packages."
-    exit 0
+$Open = $Found | Where-Object { $_.title -eq $Title } | Select-Object -First 1
+
+$Arguments = @("issue", "create", "--repo", $Repository, "--title", $Title, "--label", "needs-triage")
+$Body = ConvertTo-LoadoutWatchIssue -Missing $Missing
+If ($Open) {
+    $Unreported = @(Select-UnreportedPackage -Missing $Missing -IssueText (@($Open.body) + @($Open.comments | ForEach-Object { $_.body })))
+    If (-Not($Unreported)) {
+        Write-Host "Issue #$($Open.number) already names these packages."
+        exit 0
+    }
+    Write-Host "Adding $($Unreported.Id -join ', ') to issue #$($Open.number)."
+    $Arguments = @("issue", "comment", $Open.number, "--repo", $Repository)
+    $Body = ConvertTo-LoadoutWatchIssue -Missing $Unreported -AsComment
 }
 
 $BodyFile = Join-Path ([System.IO.Path]::GetTempPath()) ("loadout-watch-" + [guid]::NewGuid().ToString("N") + ".md")
 Try {
     [System.IO.File]::WriteAllText($BodyFile, $Body, (New-Object System.Text.UTF8Encoding $false))
-    & gh issue create --repo $Repository --title $Title --label "needs-triage" --body-file $BodyFile
-    If ($LASTEXITCODE -ne 0) { throw "Could not open the issue (gh exit code $LASTEXITCODE)." }
+    & gh @Arguments --body-file $BodyFile
+    If ($LASTEXITCODE -ne 0) { throw "gh $($Arguments[0..1] -join ' ') failed (exit code $LASTEXITCODE)." }
 }
 Finally {
     Remove-Item -LiteralPath $BodyFile -Force -ErrorAction SilentlyContinue

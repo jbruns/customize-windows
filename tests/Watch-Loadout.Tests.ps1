@@ -30,6 +30,14 @@ Describe 'Find-MissingLoadoutPackage' {
         $missing.Path | Should -Be 'manifests/g/Gone/Tool'
     }
 
+    It 'fails instead of reporting every package missing, which means the repository moved, not the packages' {
+        { Find-MissingLoadoutPackage -Id 'A.One', 'B.Two', 'C.Three' -GetStatus { 404 } } | Should -Throw '*every*'
+    }
+
+    It 'still reports a Loadout of one or two packages that are all missing' {
+        @(Find-MissingLoadoutPackage -Id 'A.One', 'B.Two' -GetStatus { 404 }).Count | Should -Be 2
+    }
+
     It 'returns nothing when every package is there' {
         @(Find-MissingLoadoutPackage -Id 'Here.Tool' -GetStatus { 200 }).Count | Should -Be 0
     }
@@ -44,25 +52,43 @@ Describe 'Find-MissingLoadoutPackage' {
     }
 }
 
-Describe 'Get-LoadoutWatchTitle' {
-    It 'names the missing packages in a fixed order, so the same finding gives the same title' {
-        $title = Get-LoadoutWatchTitle -Id 'Zed.Tool', 'Alpha.Tool'
-        $title | Should -Be (Get-LoadoutWatchTitle -Id 'Alpha.Tool', 'Zed.Tool')
-        $title | Should -Match 'Alpha\.Tool, Zed\.Tool'
+Describe 'Select-UnreportedPackage' {
+    BeforeAll {
+        $script:Missing = @(
+            [pscustomobject]@{ Id = 'Gone.Tool'; Path = 'manifests/g/Gone/Tool' }
+            [pscustomobject]@{ Id = 'Gone.Tool.Extra'; Path = 'manifests/g/Gone/Tool/Extra' }
+        )
+    }
+
+    It 'returns the missing packages the open issue does not name yet' {
+        $text = 'Missing: | `Gone.Tool` | `manifests/g/Gone/Tool` |'
+        (Select-UnreportedPackage -Missing $script:Missing -IssueText $text).Id | Should -Be 'Gone.Tool.Extra'
+    }
+
+    It 'returns nothing when the issue or its comments name them all' {
+        $text = '| `Gone.Tool` | ... |', 'Also missing now: `Gone.Tool.Extra`'
+        @(Select-UnreportedPackage -Missing $script:Missing -IssueText $text).Count | Should -Be 0
     }
 }
 
 Describe 'ConvertTo-LoadoutWatchIssue' {
     BeforeAll {
-        $script:Body = ConvertTo-LoadoutWatchIssue -Missing @(
+        $script:Missing = @(
             [pscustomobject]@{ Id = 'Gone.Tool'; Path = 'manifests/g/Gone/Tool' }
             [pscustomobject]@{ Id = 'Lost.App.2'; Path = 'manifests/l/Lost/App/2' }
         )
+        $script:Body = ConvertTo-LoadoutWatchIssue -Missing $script:Missing
     }
 
     It 'lists each missing package and where it was looked for' {
         $script:Body | Should -Match '`Gone\.Tool`.*manifests/g/Gone/Tool'
         $script:Body | Should -Match '`Lost\.App\.2`.*manifests/l/Lost/App/2'
+    }
+
+    It 'can be written as a comment for packages that went missing later' {
+        $comment = ConvertTo-LoadoutWatchIssue -Missing $script:Missing[0] -AsComment
+        $comment | Should -Match '`Gone\.Tool`.*manifests/g/Gone/Tool'
+        $comment | Should -Match 'also'
     }
 
     It 'says what to check and where to change it' {
