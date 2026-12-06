@@ -1,0 +1,253 @@
+<#
+.SYNOPSIS
+    Builds Windows install media for one machine: an unmodified Windows image plus the answer file and this project.
+
+.DESCRIPTION
+    With -IsoPath, run on Windows from an elevated PowerShell window. The script erases a USB stick,
+    copies the contents of an unmodified Enterprise ISO onto it (splitting the install image with DISM
+    when it is too big for FAT32; the image's contents are not changed), and then adds:
+
+        autounattend.xml                 written by New-AnswerFile.ps1 for this machine
+        customize-windows\               FirstLogon.ps1, Customize-Windows.ps1, Install-SWL.ps1,
+                                         the Overlay, LGPO.exe and the machine file
+
+    With -StagingFolder, it writes only those additions into a folder. That folder, made into an ISO
+    and attached to a virtual machine as a second DVD drive beside the unmodified Windows ISO, gives
+    the same install there:
+
+        Windows (needs the Windows ADK):  oscdimg -u2 -udfver102 <folder> answer.iso
+        macOS:                            hdiutil makehybrid -iso -joliet -o answer.iso <folder>
+
+.EXAMPLE
+    .\New-InstallMedia.ps1 -IsoPath C:\iso\windows.iso -MachineFile .\machine.psd1
+
+.EXAMPLE
+    ./New-InstallMedia.ps1 -StagingFolder ./answer -MachineFile ./machine.psd1
+#>
+[CmdletBinding(DefaultParameterSetName = "Usb")]
+param (
+    # An unmodified Windows Enterprise ISO.
+    [Parameter(Mandatory = $true, ParameterSetName = "Usb")]
+    [string]$IsoPath,
+
+    # The USB disk to erase, as numbered by Get-Disk. Asked for when left out.
+    [Parameter(ParameterSetName = "Usb")]
+    [int]$DiskNumber = -1,
+
+    # Write only the answer file and this project into this folder, for a virtual machine.
+    [Parameter(Mandatory = $true, ParameterSetName = "Staging")]
+    [string]$StagingFolder,
+
+    # Per-machine values (see machine.example.psd1). Anything missing is asked for.
+    [string]$MachineFile,
+
+    # LGPO.exe to put on the media. Found beside this script or downloaded from Microsoft when left out.
+    [string]$LGPOExe
+)
+
+$ErrorActionPreference = "Stop"
+
+$LGPODownloadLocation = "https://download.microsoft.com/download/8/5/C/85C25433-A1B0-4FFA-9429-7E023E7DA8D8/LGPO.zip"
+$PayloadFiles = "FirstLogon.ps1", "Customize-Windows.ps1", "Install-SWL.ps1"
+# FAT32 cannot hold a file of 4 GB or more, and Windows will not format a FAT32 volume above 32 GB,
+# so bigger sticks get a partition safely under that.
+$Fat32MaxFileSize = 4GB - 1
+$Fat32MaxVolumeSize = 31GB
+
+function Find-LGPO {
+    # Copies inside an earlier staging folder do not count: copying one onto itself fails.
+    (Get-ChildItem -Path $PSScriptRoot -File -Filter "LGPO.exe" -Recurse |
+        Where-Object { $_.FullName -notmatch '[\\/]customize-windows[\\/]' } | Select-Object -First 1).FullName
+}
+
+# Adds the answer file and this project to the root of the media (or the staging folder).
+function Add-AnswerFileAndProject {
+    param([string]$MediaRoot)
+
+    $Payload = Join-Path $MediaRoot "customize-windows"
+    New-Item -ItemType Directory -Path $Payload -Force | Out-Null
+
+    Copy-Item -LiteralPath $AnswerFile -Destination (Join-Path $MediaRoot "autounattend.xml") -Force
+
+    foreach ($File in $PayloadFiles) {
+        Copy-Item -LiteralPath (Join-Path $PSScriptRoot $File) -Destination $Payload -Force
+    }
+    # Replace any Overlay from an earlier run; copying a folder onto an existing one would nest it.
+    $PayloadOverlay = Join-Path $Payload "Overlay"
+    If (Test-Path -LiteralPath $PayloadOverlay) {
+        Remove-Item -LiteralPath $PayloadOverlay -Recurse -Force
+    }
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot "Overlay") -Destination $PayloadOverlay -Recurse
+    Copy-Item -LiteralPath $LGPOExe -Destination (Join-Path $Payload "LGPO.exe") -Force
+    If ($MachineFile) {
+        Copy-Item -LiteralPath $MachineFile -Destination (Join-Path $Payload "machine.psd1") -Force
+    }
+}
+
+# Windows only: erases a USB disk and copies the ISO onto it.
+function Initialize-UsbInstallMedia {
+    param([string]$IsoPath, [int]$DiskNumber)
+
+    # Only USB disks are ever offered or accepted, and never one that Windows is running from.
+    $UsbDisks = @(Get-Disk | Where-Object { ($_.BusType -eq "USB") -and -Not($_.IsBoot) -and -Not($_.IsSystem) })
+    If (-Not($UsbDisks)) {
+        throw "No USB disk found."
+    }
+    Write-Host "USB disks:"
+    $UsbDisks | Format-Table Number, FriendlyName, @{ Name = "Size (GB)"; Expression = { [math]::Round($_.Size / 1GB, 1) } }, PartitionStyle -AutoSize | Out-Host
+    If ($DiskNumber -lt 0) {
+        $Answer = Read-Host -Prompt "Number of the disk to erase"
+        If ($Answer -notmatch '^\d+$') {
+            throw "'$Answer' is not a disk number. Nothing was changed."
+        }
+        $DiskNumber = [int]$Answer
+    }
+    $Disk = $UsbDisks | Where-Object { $_.Number -eq $DiskNumber }
+    If (-Not($Disk)) {
+        throw "Disk $DiskNumber is not a USB disk. Nothing was changed."
+    }
+
+    # Mount and check the ISO before erasing anything.
+    $WasMounted = (Get-DiskImage -ImagePath $IsoPath).Attached
+    $Image = Mount-DiskImage -ImagePath $IsoPath -PassThru
+    Try {
+        $IsoLetter = ($Image | Get-Volume).DriveLetter
+        If (-Not($IsoLetter)) {
+            throw "Windows did not give the mounted ISO a drive letter. Nothing was changed."
+        }
+        $IsoRoot = "${IsoLetter}:\"
+        $InstallImages = @(Get-ChildItem -LiteralPath (Join-Path $IsoRoot "sources") -File | Where-Object { $_.Name -in "install.wim", "install.esd" })
+        If (-Not($InstallImages)) {
+            throw "$IsoPath has no sources\install.wim or install.esd, so it is not Windows install media. Nothing was changed."
+        }
+        $ImagesToSplit = @($InstallImages | Where-Object { $_.Length -gt $Fat32MaxFileSize })
+        If ($ImagesToSplit | Where-Object { $_.Extension -ne ".wim" }) {
+            throw "The install image in $IsoPath is too big for FAT32 and is not a .wim, so it cannot be split. Nothing was changed."
+        }
+
+        $IsoSize = (Get-ChildItem -LiteralPath $IsoRoot -Recurse -File | Measure-Object -Property Length -Sum).Sum
+        $Capacity = [math]::Min($Disk.Size, $Fat32MaxVolumeSize)
+        If ($IsoSize -gt ($Capacity * 0.95)) {
+            throw "The ISO holds $([math]::Round($IsoSize / 1GB, 1)) GB, which will not fit on disk $($Disk.Number). Nothing was changed."
+        }
+
+        Write-Warning "Everything on disk $($Disk.Number) ($($Disk.FriendlyName), $([math]::Round($Disk.Size / 1GB, 1)) GB) will be erased."
+        $ExistingDrives = @(Get-Partition -DiskNumber $Disk.Number -ErrorAction SilentlyContinue | Where-Object DriveLetter | ForEach-Object { "$($_.DriveLetter):" })
+        If ($ExistingDrives) {
+            Write-Warning "It currently holds drive(s) $($ExistingDrives -join ', ')."
+        }
+        If ((Read-Host -Prompt "Type ERASE $($Disk.Number) to continue") -cne "ERASE $($Disk.Number)") {
+            throw "Not confirmed. Nothing was changed."
+        }
+
+        Write-Host "Erasing and formatting disk $($Disk.Number)."
+        If ($Disk.PartitionStyle -ne "RAW") {
+            Clear-Disk -Number $Disk.Number -RemoveData -RemoveOEM -Confirm:$false
+        }
+        Initialize-Disk -Number $Disk.Number -PartitionStyle MBR
+        $PartitionArguments = @{ DiskNumber = $Disk.Number; IsActive = $true; AssignDriveLetter = $true }
+        If ($Disk.Size -gt $Fat32MaxVolumeSize) {
+            $PartitionArguments.Size = $Fat32MaxVolumeSize
+        }
+        Else {
+            $PartitionArguments.UseMaximumSize = $true
+        }
+        $Partition = New-Partition @PartitionArguments
+        Format-Volume -Partition $Partition -FileSystem FAT32 -NewFileSystemLabel "WININSTALL" | Out-Null
+        $MediaLetter = (Get-Partition -DiskNumber $Disk.Number -PartitionNumber $Partition.PartitionNumber).DriveLetter
+        If (-Not($MediaLetter) -or ($MediaLetter -eq [char]0)) {
+            throw "Windows did not give the new partition a drive letter. The stick is erased and formatted but empty; assign a letter in Disk Management and run this again."
+        }
+        $MediaRoot = "${MediaLetter}:\"
+
+        Write-Host "Copying Windows from the ISO."
+        # /A-:R clears the read-only attribute that files on an ISO carry. /R and /W stop robocopy retrying a failing stick for ever.
+        $RobocopyArguments = @($IsoRoot, $MediaRoot, "/E", "/A-:R", "/R:1", "/W:1", "/NFL", "/NDL", "/NJH", "/NJS", "/NP")
+        If ($ImagesToSplit) {
+            $RobocopyArguments += @("/XF") + @($ImagesToSplit | ForEach-Object { $_.Name })
+        }
+        & robocopy.exe @RobocopyArguments | Out-Host
+        # Robocopy exit codes below 8 mean success.
+        If ($LASTEXITCODE -ge 8) {
+            throw "Copying the ISO contents failed (robocopy exit code $LASTEXITCODE)."
+        }
+
+        foreach ($ImageToSplit in $ImagesToSplit) {
+            Write-Host "Splitting $($ImageToSplit.Name) to fit FAT32. Its contents are not changed."
+            $SplitName = [System.IO.Path]::ChangeExtension($ImageToSplit.Name, ".swm")
+            & dism.exe /Split-Image "/ImageFile:$($ImageToSplit.FullName)" "/SWMFile:$(Join-Path (Join-Path $MediaRoot 'sources') $SplitName)" /FileSize:3800 | Out-Host
+            If ($LASTEXITCODE -ne 0) {
+                throw "Splitting the install image failed (DISM exit code $LASTEXITCODE)."
+            }
+        }
+    }
+    Finally {
+        # Leave the ISO mounted if the owner had it mounted already.
+        If (-Not($WasMounted)) {
+            Dismount-DiskImage -ImagePath $IsoPath | Out-Null
+        }
+    }
+
+    Add-AnswerFileAndProject -MediaRoot $MediaRoot
+    Write-Host "Install media is ready on $MediaRoot"
+}
+
+# --- Checks that need nothing changed yet ---
+
+If ($PSCmdlet.ParameterSetName -eq "Usb") {
+    If ($env:OS -ne "Windows_NT") {
+        throw "Building a USB stick needs Windows. Use -StagingFolder to prepare the answer file and customize-windows folder elsewhere."
+    }
+    $Identity = [Security.Principal.WindowsIdentity]::GetCurrent()
+    If (-Not((New-Object Security.Principal.WindowsPrincipal $Identity).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator))) {
+        throw "This script must be run from an elevated PowerShell window."
+    }
+    If (-Not(Test-Path -LiteralPath $IsoPath)) {
+        throw "Cannot find the ISO at $IsoPath."
+    }
+    $IsoPath = (Resolve-Path -LiteralPath $IsoPath).Path
+}
+
+If ($MachineFile -and -Not(Test-Path -LiteralPath $MachineFile)) {
+    throw "Cannot find the machine file at $MachineFile."
+}
+
+If ($LGPOExe) {
+    If (-Not(Test-Path -LiteralPath $LGPOExe)) {
+        throw "Cannot find LGPO.exe at $LGPOExe."
+    }
+}
+Else {
+    $LGPOExe = Find-LGPO
+    If (-Not($LGPOExe)) {
+        Write-Host "Downloading LGPO from Microsoft."
+        $LGPOzip = Join-Path $PSScriptRoot "LGPO.zip"
+        Invoke-WebRequest -Uri $LGPODownloadLocation -OutFile $LGPOzip -UseBasicParsing
+        Expand-Archive -LiteralPath $LGPOzip -DestinationPath $PSScriptRoot -Force
+        $LGPOExe = Find-LGPO
+    }
+    If (-Not($LGPOExe)) {
+        throw "Could not find or download LGPO.exe. Its location can be given using the -LGPOExe parameter."
+    }
+}
+
+# Write the answer file now, so any question or mistake about the per-machine values comes before a disk is erased.
+$AnswerFile = Join-Path ([System.IO.Path]::GetTempPath()) "customize-windows-autounattend.xml"
+$AnswerFileArguments = @{ OutFile = $AnswerFile }
+If ($MachineFile) { $AnswerFileArguments.MachineFile = $MachineFile }
+& (Join-Path $PSScriptRoot "New-AnswerFile.ps1") @AnswerFileArguments
+
+Try {
+    If ($PSCmdlet.ParameterSetName -eq "Staging") {
+        Add-AnswerFileAndProject -MediaRoot $StagingFolder
+        Write-Host "Wrote the answer file and customize-windows folder to $StagingFolder."
+    }
+    Else {
+        Initialize-UsbInstallMedia -IsoPath $IsoPath -DiskNumber $DiskNumber
+    }
+}
+Finally {
+    # It holds the account name; do not leave it in the temp folder.
+    Remove-Item -LiteralPath $AnswerFile -Force -ErrorAction SilentlyContinue
+}
+
