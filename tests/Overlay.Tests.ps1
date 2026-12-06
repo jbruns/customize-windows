@@ -196,9 +196,13 @@ Describe 'Windows Update' {
 }
 
 Describe 'Microsoft Edge sign-in and sync' {
-    It 'are never turned off' {
-        $forbidden = 'BrowserSignin', 'SyncDisabled', 'ForceSync', 'SyncTypesListDisabled', 'NonRemovableProfileEnabled', 'ImplicitSignInEnabled', 'HideFirstRunSignIn'
-        @(Read-OverlayFile -Path (Join-Path $script:OverlayDirectory 'Machine.txt')) |
-            Where-Object { $_.Key -like '*\Microsoft\Edge*' -and $_.Value -in $forbidden } | Should -BeNullOrEmpty
+    It 'are left to the owner in <_>' -ForEach @('Machine.txt', 'User.txt', 'Windows11.txt', 'Windows10.txt') {
+        # Value names, or for list policies the last part of the key.
+        $forbidden = 'BrowserSignin', 'SyncDisabled', 'SyncTypesListDisabled', 'ForceSync', 'ForceSyncTypes', 'RestrictSigninToPattern',
+            'NonRemovableProfileEnabled', 'ImplicitSignInEnabled', 'NonMicrosoftAccountSignInEnabled', 'ForceEphemeralProfiles',
+            'RoamingProfileSupportEnabled', 'BrowserAddProfileEnabled', 'WebToBrowserSignInEnabled', 'SeamlessWebToBrowserSignInEnabled'
+        @(Read-OverlayFile -Path (Join-Path $script:OverlayDirectory $_)) |
+            Where-Object { $_.Key -like '*\Microsoft\Edge*' -and ($_.Value -in $forbidden -or ($_.Key -split '\\')[-1] -in $forbidden) } |
+            Should -BeNullOrEmpty
     }
 }
