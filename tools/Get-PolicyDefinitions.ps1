@@ -3,7 +3,7 @@
     Downloads Microsoft's policy definitions (ADMX and en-US ADML) into one folder, for tools/Test-Overlay.ps1.
 
 .DESCRIPTION
-    Windows only: it unpacks the downloads with msiexec and expand.exe. The sources are listed in
+    Windows only: it unpacks the downloads with msiexec and Windows' tar. The sources are listed in
     tools/PolicyDefinitions.psd1. Nothing is installed; the .msi is only unpacked.
 #>
 [CmdletBinding()]
@@ -46,8 +46,9 @@ Try {
             "CabOfZip" {
                 $Download = Join-Path $Folder "download.cab"
                 Invoke-WebRequest -Uri $Source.Url -OutFile $Download -UseBasicParsing
-                & expand.exe $Download "-F:*" $Unpacked | Out-Null
-                If ($LASTEXITCODE -ne 0) { throw "Unpacking $($Source.Name) failed (expand exit code $LASTEXITCODE)." }
+                # Windows' own tar reads cabinet files; named in full so another tar on the path is not used.
+                & (Join-Path $env:SystemRoot "System32\tar.exe") -xf $Download -C $Unpacked
+                If ($LASTEXITCODE -ne 0) { throw "Unpacking $($Source.Name) failed (tar exit code $LASTEXITCODE)." }
                 foreach ($Zip in @(Get-ChildItem -LiteralPath $Unpacked -Filter "*.zip" -File)) {
                     Expand-Archive -LiteralPath $Zip.FullName -DestinationPath (Join-Path $Unpacked $Zip.BaseName) -Force
                 }
@@ -56,7 +57,10 @@ Try {
         }
 
         $Admx = @(Get-ChildItem -LiteralPath $Unpacked -Filter "*.admx" -File -Recurse)
-        If (-Not($Admx)) { throw "$($Source.Name) contained no .admx files." }
+        If (-Not($Admx)) {
+            $Found = (Get-ChildItem -LiteralPath $Unpacked -Recurse -File | Select-Object -First 20 -ExpandProperty Name) -join ", "
+            throw "$($Source.Name) contained no .admx files. It contained: $Found"
+        }
         $Admx | Copy-Item -Destination $Destination -Force
         Get-ChildItem -LiteralPath $Unpacked -Filter "*.adml" -File -Recurse |
             Where-Object { $_.Directory.Name -eq "en-US" } | Copy-Item -Destination $Languages -Force
