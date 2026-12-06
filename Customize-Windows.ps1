@@ -146,7 +146,7 @@ If (-Not($LGPOExe)) {
     $LGPOExe = Find-LGPO
     If (-Not($LGPOExe)) {
         $LGPOzip = Join-Path $PSScriptRoot "LGPO.zip"
-        Invoke-WebRequest -Uri $LGPODownloadLocation -OutFile $LGPOzip
+        Invoke-WebRequest -Uri $LGPODownloadLocation -OutFile $LGPOzip -UseBasicParsing
         Expand-Archive $LGPOzip -DestinationPath $PSScriptRoot -Force
         $LGPOExe = Find-LGPO
     }
