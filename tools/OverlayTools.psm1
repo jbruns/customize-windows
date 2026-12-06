@@ -320,4 +320,176 @@ function ConvertTo-OverlayReport {
     $lines -join "`n"
 }
 
-Export-ModuleMember -Function Read-OverlayFile, Read-PolicyDefinition, Test-OverlayEntry, ConvertTo-OverlayReport
+function Select-EdgePolicyRelease {
+    <#
+    .SYNOPSIS
+        From Microsoft's Edge release feed, the policy templates of the newest Stable major version, when
+        that is newer than the pinned one. Nothing otherwise.
+    #>
+    param(
+        # The parsed JSON of https://edgeupdates.microsoft.com/api/products?view=enterprise
+        [Parameter(Mandatory = $true)][object[]]$Product,
+        [Parameter(Mandatory = $true)][string]$PinnedVersion
+    )
+
+    $stableReleases = @($Product | Where-Object { $_.Product -eq 'Stable' } | ForEach-Object { $_.Releases })
+    $policyReleases = @($Product | Where-Object { $_.Product -eq 'Policy' } | ForEach-Object { $_.Releases })
+    $stable = @($stableReleases | ForEach-Object { [version]$_.ProductVersion } | Sort-Object -Descending) | Select-Object -First 1
+    if (-not $stable -or $stable.Major -le ([version]$PinnedVersion).Major) { return }
+
+    $templates = @($policyReleases |
+            Where-Object { ([version]$_.ProductVersion).Major -eq $stable.Major -and [version]$_.ProductVersion -le $stable } |
+            Sort-Object { [version]$_.ProductVersion } -Descending) | Select-Object -First 1
+    if (-not $templates) { return }
+    $cab = @($templates.Artifacts | Where-Object { $_.Location -like '*.cab' }) | Select-Object -First 1
+    if (-not $cab) { return }
+    @{ Name = "Microsoft Edge $($stable.Major)"; Type = 'CabOfZip'; Url = $cab.Location; Version = $templates.ProductVersion; Key = "edge-$($stable.Major)" }
+}
+
+function Select-DownloadCenterId {
+    <#
+    .SYNOPSIS
+        The Download Center ids mentioned in some pages that are higher (so newer) than the pinned one, highest first.
+    #>
+    param([string[]]$Html, [Parameter(Mandatory = $true)][int]$After)
+
+    @($Html | ForEach-Object { [regex]::Matches("$_", 'details\.aspx\?id=(\d+)') } | ForEach-Object { [int]$_.Groups[1].Value } |
+            Where-Object { $_ -gt $After } | Sort-Object -Unique -Descending)
+}
+
+function Read-DownloadCenterPage {
+    <#
+    .SYNOPSIS
+        From a Download Center details page for Windows 11 administrative templates: the release name and
+        the .msi address. Nothing for any other page.
+    #>
+    param([string]$Html, [Parameter(Mandatory = $true)][int]$Id)
+
+    if ("$Html" -notmatch '<title>\s*Download Administrative Templates \(\.admx\) for (Windows 11[^<]*?)\s+from Official Microsoft Download Center') { return }
+    $release = [System.Net.WebUtility]::HtmlDecode($Matches[1])
+    if ("$Html" -notmatch 'https://download\.microsoft\.com/[^"\\<>]*?\.msi') { return }
+    @{ Name = $release; Type = 'Msi'; Url = ($Matches[0] -replace ' ', '%20'); DownloadId = $Id; Key = "windows-$Id" }
+}
+
+function Compare-PolicyDefinition {
+    <#
+    .SYNOPSIS
+        The policies that set registry values in -Difference that nothing in -Reference sets.
+
+    .OUTPUTS
+        One object per new policy: Policy, Name, Class, File and RegistryValues.
+    #>
+    param(
+        [Parameter(Mandatory = $true)][hashtable]$Reference,
+        [Parameter(Mandatory = $true)][hashtable]$Difference
+    )
+
+    $new = [ordered]@{}
+    $ids = [string[]]@($Difference.Keys | Where-Object { -not $Reference.ContainsKey($_) })
+    [array]::Sort($ids, [System.StringComparer]::Ordinal)
+    foreach ($id in $ids) {
+        foreach ($definition in $Difference[$id]) {
+            $policyId = '{0}/{1}' -f $definition.File, $definition.Policy
+            if (-not $new.Contains($policyId)) {
+                $new[$policyId] = [pscustomobject]@{
+                    Policy = $definition.Policy; Name = $definition.Name; Class = $definition.Class; File = $definition.File
+                    RegistryValues = New-Object System.Collections.Generic.List[string]
+                }
+            }
+            if (-not $new[$policyId].RegistryValues.Contains($id)) { $new[$policyId].RegistryValues.Add($id) }
+        }
+    }
+    @($new.Values)
+}
+
+function Get-PolicyCandidate {
+    <#
+    .SYNOPSIS
+        'Quiet', 'Protection' or nothing: a guess from keywords in a policy's display name. A prompt for the owner, not a decision.
+    #>
+    param([Parameter(Mandatory = $true)]$Policy, [Parameter(Mandatory = $true)][hashtable]$Keyword)
+
+    foreach ($kind in 'Quiet', 'Protection') {
+        foreach ($word in $Keyword[$kind]) {
+            # Abbreviations must match exactly ("AI" is not in "availability"); other words match where a word starts.
+            $found = $(if ($word -cmatch '^[A-Z]+$') { $Policy.Name -cmatch "(?<![A-Za-z])$word(?![A-Za-z])" }
+                else { $Policy.Name -match "(?<![A-Za-z])$([regex]::Escape($word))" })
+            if ($found) { return $kind }
+        }
+    }
+}
+
+function ConvertTo-PolicyDefinitionIssue {
+    <#
+    .SYNOPSIS
+        The Markdown body of the issue that announces newly published policy definitions.
+    #>
+    param(
+        [Parameter(Mandatory = $true)][hashtable]$Release,
+        [Parameter(Mandatory = $true)][string]$PinnedName,
+        [object[]]$NewPolicy = @(),
+        # Overlay entries (Configuration, Key, ValueName, Action) that the new definitions no longer define.
+        [object[]]$LostEntry = @(),
+        [Parameter(Mandatory = $true)][hashtable]$Keyword,
+        # GitHub rejects issue bodies above 65536 characters.
+        [int]$MaxOtherPolicies = 150
+    )
+
+    $describe = {
+        param($Policy)
+        $scope = switch ($Policy.Class) { 'Machine' { 'Computer' } 'User' { 'User' } default { 'Computer or User' } }
+        '- **{0}** ({1}; `{2}` in `{3}`)' -f ($Policy.Name -replace '\s+', ' '), $scope, $Policy.Policy, $Policy.File
+    }
+    $byKind = @{ Quiet = @(); Protection = @(); Other = @() }
+    # Edge defines each policy twice (mandatory and recommended); one line per name is enough.
+    $seen = @{}
+    foreach ($policy in $NewPolicy) {
+        $nameId = '{0}/{1}' -f $policy.File, $policy.Name
+        if ($seen.ContainsKey($nameId)) { continue }
+        $seen[$nameId] = $true
+        $kind = Get-PolicyCandidate -Policy $policy -Keyword $Keyword
+        if (-not $kind) { $kind = 'Other' }
+        $byKind[$kind] += $policy
+    }
+
+    $lines = @(
+        "Microsoft has published policy definitions for **$($Release.Name)**. The Overlay is currently checked against $PinnedName."
+        ''
+        "$($seen.Count) policies set registry values that $PinnedName did not define. The groups below are keyword guesses to prompt a decision, nothing more. This issue was opened by the watch workflow, which never changes the Overlay."
+        ''
+    )
+    foreach ($kind in 'Quiet', 'Protection') {
+        $lines += @("## Likely $kind candidates ($($byKind[$kind].Count))", '')
+        if ($byKind[$kind]) { $lines += @($byKind[$kind] | ForEach-Object { & $describe $_ }) } else { $lines += 'None spotted.' }
+        $lines += ''
+    }
+    $lines += @("## Other new policies ($($byKind.Other.Count))", '')
+    if ($byKind.Other) {
+        $lines += @($byKind.Other | Select-Object -First $MaxOtherPolicies | ForEach-Object { & $describe $_ })
+        if ($byKind.Other.Count -gt $MaxOtherPolicies) { $lines += "- ...and $($byKind.Other.Count - $MaxOtherPolicies) more." }
+    }
+    else { $lines += 'None.' }
+    $lines += ''
+    if ($LostEntry) {
+        $lines += @('## Overlay entries the new definitions no longer define', '', 'These may have been renamed or removed, and need a decision before the new definitions are adopted.', '')
+        $lines += @($LostEntry | ForEach-Object { '- {0}: `{1}!{2}` = `{3}`' -f $_.Configuration, $_.Key, $_.ValueName, $_.Action })
+        $lines += ''
+    }
+    $lines += @(
+        '## To finish'
+        ''
+        '1. Decide which of these belong in the Overlay, and add them.'
+        '2. In `tools/PolicyDefinitions.psd1`, point the source at the new definitions:'
+        ''
+        '   ```powershell'
+    )
+    $lines += @($Release.Keys | Where-Object { $_ -ne 'Key' } | Sort-Object | ForEach-Object {
+            $value = $(if ($Release[$_] -is [int]) { $Release[$_] } else { "'$($Release[$_])'" })
+            "   $_ = $value"
+        })
+    $lines += @('   ```', '', '3. Refresh `docs/overlay-report.md` from the Validate run, and close this issue.')
+    $lines -join "`n"
+}
+
+Export-ModuleMember -Function Read-OverlayFile, Read-PolicyDefinition, Test-OverlayEntry, ConvertTo-OverlayReport,
+    Select-EdgePolicyRelease, Select-DownloadCenterId, Read-DownloadCenterPage, Compare-PolicyDefinition, Get-PolicyCandidate, ConvertTo-PolicyDefinitionIssue

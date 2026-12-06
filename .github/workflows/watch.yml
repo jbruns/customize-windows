@@ -1,0 +1,31 @@
+name: Watch policy definitions
+
+on:
+  schedule:
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Print the issue instead of opening it
+        type: boolean
+        default: false
+
+# It opens issues and nothing else: it cannot write to the repository, so it cannot change the Overlay.
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  watch:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Look for newer policy definitions
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          if ($env:DRY_RUN -eq 'true') { ./tools/Watch-PolicyDefinitions.ps1 -DryRun }
+          else { ./tools/Watch-PolicyDefinitions.ps1 }

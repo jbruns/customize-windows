@@ -1,0 +1,152 @@
+# The parts of the watch that need no network: choosing a newer release, comparing two sets of
+# policy definitions, and writing the issue.
+
+BeforeAll {
+    $script:Root = Split-Path $PSScriptRoot -Parent
+    Import-Module (Join-Path $script:Root 'tools/OverlayTools.psm1') -Force
+
+    function Get-EdgeFeed {
+        param([string[]]$Stable, [string[]]$Policy)
+        $release = { param($Version) [pscustomobject]@{ ProductVersion = $Version; Artifacts = @([pscustomobject]@{ Location = "https://example.invalid/$Version/templates.cab" }) } }
+        @(
+            [pscustomobject]@{ Product = 'Stable'; Releases = @($Stable | ForEach-Object { & $release $_ }) }
+            [pscustomobject]@{ Product = 'Policy'; Releases = @($Policy | ForEach-Object { & $release $_ }) }
+        )
+    }
+
+    $script:Keywords = @{ Quiet = @('Copilot', 'AI', 'Suggest'); Protection = @('SmartScreen') }
+}
+
+Describe 'Select-EdgePolicyRelease' {
+    It 'returns nothing while Stable is on the pinned major version' {
+        $feed = Get-EdgeFeed -Stable '158.0.10.5', '158.0.10.9' -Policy '160.0.1.0', '159.0.2.0', '158.0.10.9'
+        Select-EdgePolicyRelease -Product $feed -PinnedVersion '158.0.10.5' | Should -BeNullOrEmpty
+    }
+
+    It 'returns the templates of a newer Stable major version, not of Beta or Dev' {
+        $feed = Get-EdgeFeed -Stable '158.0.10.9', '159.0.2.7' -Policy '160.0.1.0', '159.0.2.9', '159.0.2.7', '159.0.2.1', '158.0.10.9'
+        $release = Select-EdgePolicyRelease -Product $feed -PinnedVersion '158.0.10.5'
+        $release.Name | Should -Be 'Microsoft Edge 159'
+        $release.Version | Should -Be '159.0.2.7'
+        $release.Url | Should -Be 'https://example.invalid/159.0.2.7/templates.cab'
+        $release.Key | Should -Be 'edge-159'
+    }
+
+    It 'compares versions as numbers' {
+        $feed = Get-EdgeFeed -Stable '99.0.1.1', '100.0.1.1' -Policy '100.0.1.1'
+        (Select-EdgePolicyRelease -Product $feed -PinnedVersion '99.0.1.1').Key | Should -Be 'edge-100'
+    }
+}
+
+Describe 'Select-DownloadCenterId' {
+    It 'returns only higher ids, highest first, once each' {
+        $html = 'a href="details.aspx?id=108394" ... details.aspx?id=108900 ... details.aspx?id=108847', 'details.aspx?id=108900 details.aspx?id=109001'
+        Select-DownloadCenterId -Html $html -After 108847 | Should -Be @(109001, 108900)
+    }
+
+    It 'returns nothing when no page mentions a higher id' {
+        @(Select-DownloadCenterId -Html 'details.aspx?id=100' -After 108847).Count | Should -Be 0
+    }
+}
+
+Describe 'Read-DownloadCenterPage' {
+    It 'reads the release and the .msi address from a Windows 11 templates page' {
+        $html = '<title>Download Administrative Templates (.admx) for Windows 11 2027 Update (27H2) from Official Microsoft Download Center</title> "url":"https://download.microsoft.com/download/abc/Administrative Templates (.admx) for Windows 11 Sep 2027 Update.msi"'
+        $release = Read-DownloadCenterPage -Html $html -Id 109001
+        $release.Name | Should -Be 'Windows 11 2027 Update (27H2)'
+        $release.Url | Should -Be 'https://download.microsoft.com/download/abc/Administrative%20Templates%20(.admx)%20for%20Windows%2011%20Sep%202027%20Update.msi'
+        $release.Key | Should -Be 'windows-109001'
+        $release.Type | Should -Be 'Msi'
+    }
+
+    It 'ignores pages for anything else' -ForEach @(
+        'Download Administrative Templates (.admx) for Windows Server 2025 from Official Microsoft Download Center'
+        'Download Group Policy Settings Reference Spreadsheet for Windows 11 2027 Update (27H2) from Official Microsoft Download Center'
+    ) {
+        Read-DownloadCenterPage -Html "<title>$_</title> https://download.microsoft.com/download/abc/file.msi" -Id 1 | Should -BeNullOrEmpty
+    }
+}
+
+Describe 'Compare-PolicyDefinition' {
+    BeforeAll {
+        $fixtures = Join-Path $PSScriptRoot 'fixtures/PolicyDefinitions'
+        $newer = Join-Path $TestDrive 'newer'
+        Copy-Item -LiteralPath $fixtures -Destination $newer -Recurse
+        $admx = Join-Path $newer 'Sample.admx'
+        (Get-Content -LiteralPath $admx -Raw).Replace('</policies>', @'
+    <policy name="CopilotThing" class="User" displayName="$(string.CopilotThing)" key="Software\Policies\Sample" valueName="CopilotThing">
+      <enabledValue><decimal value="1" /></enabledValue>
+      <elements><text id="CopilotNote" valueName="CopilotNote" /></elements>
+    </policy>
+  </policies>
+'@) | Set-Content -LiteralPath $admx
+        $adml = Join-Path $newer 'en-US/Sample.adml'
+        (Get-Content -LiteralPath $adml -Raw).Replace('</stringTable>', '<string id="CopilotThing">Turn off Copilot suggestions</string></stringTable>') | Set-Content -LiteralPath $adml
+        $script:Old = Read-PolicyDefinition -Path $fixtures
+        $script:New = Read-PolicyDefinition -Path $newer
+    }
+
+    It 'lists a policy that sets values the older definitions did not, once' {
+        $new = @(Compare-PolicyDefinition -Reference $script:Old -Difference $script:New)
+        $new.Count | Should -Be 1
+        $new[0].Policy | Should -Be 'CopilotThing'
+        $new[0].Name | Should -Be 'Turn off Copilot suggestions'
+        $new[0].Class | Should -Be 'User'
+        $new[0].RegistryValues.Count | Should -Be 2
+    }
+
+    It 'reports nothing new between identical definitions' {
+        @(Compare-PolicyDefinition -Reference $script:Old -Difference $script:Old).Count | Should -Be 0
+    }
+}
+
+Describe 'Get-PolicyCandidate' {
+    It 'calls "<Name>" <Expected>' -ForEach @(
+        @{ Name = 'Turn off Copilot in the sidebar'; Expected = 'Quiet' }
+        @{ Name = 'Allow AI features'; Expected = 'Quiet' }
+        @{ Name = 'Show suggested content'; Expected = 'Quiet' }
+        @{ Name = 'Configure SmartScreen'; Expected = 'Protection' }
+        @{ Name = 'Profile picker availability'; Expected = $null }
+        @{ Name = 'Block Remix on specified domains'; Expected = $null }
+    ) {
+        Get-PolicyCandidate -Policy ([pscustomobject]@{ Name = $Name; Policy = 'X' }) -Keyword $script:Keywords | Should -Be $Expected
+    }
+}
+
+Describe 'ConvertTo-PolicyDefinitionIssue' {
+    BeforeAll {
+        $policy = { param($Name, $Id) [pscustomobject]@{ Name = $Name; Policy = $Id; Class = 'Both'; File = 'sample.admx' } }
+        $script:Body = ConvertTo-PolicyDefinitionIssue -PinnedName 'Sample 1' -Keyword $script:Keywords -Release @{ Name = 'Sample 2'; Type = 'CabOfZip'; Url = 'https://example.invalid/2.cab'; Version = '2.0.0.0'; Key = 'sample-2' } -NewPolicy @(
+            & $policy 'Turn off Copilot' 'CopilotOff'
+            & $policy 'Turn off Copilot' 'CopilotOff_recommended'
+            & $policy 'Configure SmartScreen' 'SmartScreen'
+            & $policy 'Set the proxy' 'Proxy'
+        ) -LostEntry @([pscustomobject]@{ Configuration = 'Computer'; Key = 'Software\Policies\Sample'; ValueName = 'Gone'; Action = 'DWORD:1' })
+    }
+
+    It 'sorts new policies into Quiet, Protection and the rest' {
+        $script:Body | Should -Match '(?s)## Likely Quiet candidates \(1\).*Turn off Copilot.*## Likely Protection candidates \(1\).*Configure SmartScreen.*## Other new policies \(1\).*Set the proxy'
+    }
+
+    It 'lists a policy that Edge defines twice once' {
+        ([regex]::Matches($script:Body, 'Turn off Copilot')).Count | Should -Be 1
+    }
+
+    It 'lists Overlay entries the new definitions dropped' {
+        $script:Body | Should -Match 'no longer define'
+        $script:Body | Should -Match 'Software\\Policies\\Sample!Gone'
+    }
+
+    It 'says how to adopt the new definitions' {
+        $script:Body | Should -Match "Url = 'https://example.invalid/2.cab'"
+        $script:Body | Should -Match "Version = '2.0.0.0'"
+        $script:Body | Should -Not -Match 'sample-2'
+    }
+
+    It 'stays within the size GitHub accepts however many policies are new' {
+        $many = 1..5000 | ForEach-Object { [pscustomobject]@{ Name = "A new policy with a fairly long display name number $_"; Policy = "Policy$_"; Class = 'Machine'; File = 'sample.admx' } }
+        $body = ConvertTo-PolicyDefinitionIssue -PinnedName 'Sample 1' -Keyword $script:Keywords -Release @{ Name = 'Sample 2' } -NewPolicy $many
+        $body.Length | Should -BeLessThan 65536
+        $body | Should -Match 'and 4850 more'
+    }
+}
