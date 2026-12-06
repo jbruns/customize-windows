@@ -2,268 +2,973 @@
 ;
 ; LGPO text. Apply with: LGPO.exe /t <this file>
 ; Each entry is four lines: configuration, registry key, value name, action.
+; The comment above each entry names the Group Policy setting and says what the value does.
+; Sections: Quiet first, then Protection (see GLOSSARY.md and docs/adr/0001).
 
-Computer
-Software\Microsoft\Windows\CurrentVersion\Policies\DataCollection
-MicrosoftEdgeDataOptIn
-DWORD:0
+; ======================================================================
+; Quiet
+;
+; Settings that stop Windows doing things unprompted.
+; ======================================================================
 
+; --- Widgets ---
 
+; Allow widgets: Disabled
 Computer
 Software\Policies\Microsoft\Dsh
 AllowNewsAndInterests
 DWORD:0
 
+; --- Tips, suggestions and consumer content ---
 
-Computer
-Software\Policies\Microsoft\Windows\Appx
-AllowAutomaticAppArchiving
-DWORD:0
-
-
+; Do not show Windows tips: Enabled
 Computer
 Software\Policies\Microsoft\Windows\CloudContent
 DisableSoftLanding
 DWORD:1
 
+; Turn off Microsoft consumer experiences: Enabled
 Computer
 Software\Policies\Microsoft\Windows\CloudContent
 DisableWindowsConsumerFeatures
 DWORD:1
 
+; Turn off cloud consumer account state content: Enabled
 Computer
 Software\Policies\Microsoft\Windows\CloudContent
 DisableConsumerAccountStateContent
 DWORD:1
 
+; Turn off cloud optimized content: Enabled
 Computer
 Software\Policies\Microsoft\Windows\CloudContent
 DisableCloudOptimizedContent
 DWORD:1
 
+; --- Start menu and File Explorer ---
 
-Computer
-Software\Policies\Microsoft\Windows\DataCollection
-AllowDeviceNameInTelemetry
-DWORD:0
-
-Computer
-Software\Policies\Microsoft\Windows\DataCollection
-AllowTelemetry
-DWORD:1
-
-Computer
-Software\Policies\Microsoft\Windows\DataCollection
-DisableTelemetryOptInSettingsUx
-DWORD:1
-
-Computer
-Software\Policies\Microsoft\Windows\DataCollection
-DisableOneSettingsDownloads
-DWORD:1
-
-Computer
-Software\Policies\Microsoft\Windows\DataCollection
-EnableOneSettingsAuditing
-DWORD:1
-
-Computer
-Software\Policies\Microsoft\Windows\DataCollection
-LimitDiagnosticLogCollection
-DWORD:1
-
-Computer
-Software\Policies\Microsoft\Windows\DataCollection
-LimitDumpCollection
-DWORD:1
-
-Computer
-Software\Policies\Microsoft\Windows\DataCollection
-LimitEnhancedDiagnosticDataWindowsAnalytics
-DWORD:0
-
-Computer
-Software\Policies\Microsoft\Windows\DataCollection
-DoNotShowFeedbackNotifications
-DWORD:1
-
-
-Computer
-Software\Policies\Microsoft\Windows\Explorer
-DisableGraphRecentItems
-DWORD:1
-
+; Show or hide "Most used" list from Start menu: Hide
 Computer
 Software\Policies\Microsoft\Windows\Explorer
 ShowOrHideMostUsedApps
 DWORD:2
 
+; Remove "Recently added" list from Start Menu: Enabled
 Computer
 Software\Policies\Microsoft\Windows\Explorer
 HideRecentlyAddedApps
 DWORD:1
 
+; Remove Personalized Website Recommendations from the Recommended section in the Start Menu: Enabled
 Computer
 Software\Policies\Microsoft\Windows\Explorer
 HideRecommendedPersonalizedSites
 DWORD:1
 
-
+; Turn off account-based insights, recent, favorite, and recommended files in File Explorer: Enabled
 Computer
-Software\Policies\Microsoft\Windows\PreviewBuilds
-AllowBuildPreview
-DWORD:0
-
-
-Computer
-Software\Policies\Microsoft\Windows\SettingSync
-DisableAccessibilitySettingSync
-DWORD:2
-
-Computer
-Software\Policies\Microsoft\Windows\SettingSync
-DisableAccessibilitySettingSyncUserOverride
+Software\Policies\Microsoft\Windows\Explorer
+DisableGraphRecentItems
 DWORD:1
 
-Computer
-Software\Policies\Microsoft\Windows\SettingSync
-DisableAppSyncSettingSync
-DWORD:2
+; --- Search and Cortana ---
 
-Computer
-Software\Policies\Microsoft\Windows\SettingSync
-DisableAppSyncSettingSyncUserOverride
-DWORD:1
-
-Computer
-Software\Policies\Microsoft\Windows\SettingSync
-DisableApplicationSettingSync
-DWORD:2
-
-Computer
-Software\Policies\Microsoft\Windows\SettingSync
-DisableApplicationSettingSyncUserOverride
-DWORD:0
-
-Computer
-Software\Policies\Microsoft\Windows\SettingSync
-DisableCredentialsSettingSync
-DWORD:2
-
-Computer
-Software\Policies\Microsoft\Windows\SettingSync
-DisableCredentialsSettingSyncUserOverride
-DWORD:1
-
-Computer
-Software\Policies\Microsoft\Windows\SettingSync
-DisableDesktopThemeSettingSync
-DWORD:2
-
-Computer
-Software\Policies\Microsoft\Windows\SettingSync
-DisableDesktopThemeSettingSyncUserOverride
-DWORD:1
-
-Computer
-Software\Policies\Microsoft\Windows\SettingSync
-DisableLanguageSettingSync
-DWORD:2
-
-Computer
-Software\Policies\Microsoft\Windows\SettingSync
-DisableLanguageSettingSyncUserOverride
-DWORD:1
-
-Computer
-Software\Policies\Microsoft\Windows\SettingSync
-DisablePersonalizationSettingSync
-DWORD:2
-
-Computer
-Software\Policies\Microsoft\Windows\SettingSync
-DisablePersonalizationSettingSyncUserOverride
-DWORD:1
-
-Computer
-Software\Policies\Microsoft\Windows\SettingSync
-DisableSettingSync
-DWORD:2
-
-Computer
-Software\Policies\Microsoft\Windows\SettingSync
-DisableSettingSyncUserOverride
-DWORD:0
-
-Computer
-Software\Policies\Microsoft\Windows\SettingSync
-DisableStartLayoutSettingSync
-DWORD:2
-
-Computer
-Software\Policies\Microsoft\Windows\SettingSync
-DisableStartLayoutSettingSyncUserOverride
-DWORD:1
-
-Computer
-Software\Policies\Microsoft\Windows\SettingSync
-DisableWebBrowserSettingSync
-DWORD:2
-
-Computer
-Software\Policies\Microsoft\Windows\SettingSync
-DisableWebBrowserSettingSyncUserOverride
-DWORD:1
-
-Computer
-Software\Policies\Microsoft\Windows\SettingSync
-DisableWindowsSettingSync
-DWORD:2
-
-Computer
-Software\Policies\Microsoft\Windows\SettingSync
-DisableWindowsSettingSyncUserOverride
-DWORD:0
-
-
-Computer
-Software\Policies\Microsoft\Windows\Windows Search
-AllowCloudSearch
-DWORD:0
-
-Computer
-Software\Policies\Microsoft\Windows\Windows Search
-AllowCortana
-DWORD:0
-
-Computer
-Software\Policies\Microsoft\Windows\Windows Search
-AllowCortanaAboveLock
-DWORD:0
-
-Computer
-Software\Policies\Microsoft\Windows\Windows Search
-EnableDynamicContentInWSB
-DWORD:0
-
-Computer
-Software\Policies\Microsoft\Windows\Windows Search
-AllowSearchToUseLocation
-DWORD:0
-
-Computer
-Software\Policies\Microsoft\Windows\Windows Search
-SearchOnTaskbarMode
-DWORD:0
-
+; Fully disable Search UI: Enabled
 Computer
 Software\Policies\Microsoft\Windows\Windows Search
 DisableSearch
 DWORD:1
 
+; Configures search on the taskbar: Hide
+Computer
+Software\Policies\Microsoft\Windows\Windows Search
+SearchOnTaskbarMode
+DWORD:0
 
+; Allow search highlights: Disabled
+Computer
+Software\Policies\Microsoft\Windows\Windows Search
+EnableDynamicContentInWSB
+DWORD:0
+
+; Allow Cloud Search: Disabled
+Computer
+Software\Policies\Microsoft\Windows\Windows Search
+AllowCloudSearch
+DWORD:0
+
+; Allow search and Cortana to use location: Disabled
+Computer
+Software\Policies\Microsoft\Windows\Windows Search
+AllowSearchToUseLocation
+DWORD:0
+
+; Allow Cortana: Disabled
+Computer
+Software\Policies\Microsoft\Windows\Windows Search
+AllowCortana
+DWORD:0
+
+; Allow Cortana above lock screen: Disabled
+Computer
+Software\Policies\Microsoft\Windows\Windows Search
+AllowCortanaAboveLock
+DWORD:0
+
+; --- Diagnostic data and feedback ---
+
+; Allow Diagnostic Data: Send required diagnostic data
+Computer
+Software\Policies\Microsoft\Windows\DataCollection
+AllowTelemetry
+DWORD:1
+
+; Configure diagnostic data opt-in settings user interface: Disable diagnostic data opt-in settings
+Computer
+Software\Policies\Microsoft\Windows\DataCollection
+DisableTelemetryOptInSettingsUx
+DWORD:1
+
+; Allow device name to be sent in Windows diagnostic data: Disabled
+Computer
+Software\Policies\Microsoft\Windows\DataCollection
+AllowDeviceNameInTelemetry
+DWORD:0
+
+; Limit Diagnostic Log Collection: Enabled
+Computer
+Software\Policies\Microsoft\Windows\DataCollection
+LimitDiagnosticLogCollection
+DWORD:1
+
+; Limit Dump Collection: Enabled
+Computer
+Software\Policies\Microsoft\Windows\DataCollection
+LimitDumpCollection
+DWORD:1
+
+; Limit optional diagnostic data for Desktop Analytics: Disabled
+Computer
+Software\Policies\Microsoft\Windows\DataCollection
+LimitEnhancedDiagnosticDataWindowsAnalytics
+DWORD:0
+
+; Configure collection of browsing data for Desktop Analytics: Do not allow sending intranet or internet history
+Computer
+Software\Microsoft\Windows\CurrentVersion\Policies\DataCollection
+MicrosoftEdgeDataOptIn
+DWORD:0
+
+; Disable OneSettings Downloads: Enabled
+Computer
+Software\Policies\Microsoft\Windows\DataCollection
+DisableOneSettingsDownloads
+DWORD:1
+
+; Enable OneSettings Auditing: Enabled
+Computer
+Software\Policies\Microsoft\Windows\DataCollection
+EnableOneSettingsAuditing
+DWORD:1
+
+; Do not show feedback notifications: Enabled
+Computer
+Software\Policies\Microsoft\Windows\DataCollection
+DoNotShowFeedbackNotifications
+DWORD:1
+
+; --- Windows Insider ---
+
+; Toggle user control over Insider builds: Disabled
+Computer
+Software\Policies\Microsoft\Windows\PreviewBuilds
+AllowBuildPreview
+DWORD:0
+
+; --- Apps ---
+
+; Archive infrequently used apps: Disabled
+Computer
+Software\Policies\Microsoft\Windows\Appx
+AllowAutomaticAppArchiving
+DWORD:0
+
+; --- Settings sync ---
+; All syncing is off, and no category can be turned back on by the user.
+
+; Do not sync: Enabled
+Computer
+Software\Policies\Microsoft\Windows\SettingSync
+DisableSettingSync
+DWORD:2
+
+; ...and users may not turn syncing back on
+Computer
+Software\Policies\Microsoft\Windows\SettingSync
+DisableSettingSyncUserOverride
+DWORD:0
+
+; Do not sync accessibility settings: Enabled
+Computer
+Software\Policies\Microsoft\Windows\SettingSync
+DisableAccessibilitySettingSync
+DWORD:2
+
+; ...and users may not turn accessibility syncing back on
+Computer
+Software\Policies\Microsoft\Windows\SettingSync
+DisableAccessibilitySettingSyncUserOverride
+DWORD:0
+
+; Do not sync app settings: Enabled
+Computer
+Software\Policies\Microsoft\Windows\SettingSync
+DisableApplicationSettingSync
+DWORD:2
+
+; ...and users may not turn app settings syncing back on
+Computer
+Software\Policies\Microsoft\Windows\SettingSync
+DisableApplicationSettingSyncUserOverride
+DWORD:0
+
+; Do not sync Apps: Enabled
+Computer
+Software\Policies\Microsoft\Windows\SettingSync
+DisableAppSyncSettingSync
+DWORD:2
+
+; ...and users may not turn apps syncing back on
+Computer
+Software\Policies\Microsoft\Windows\SettingSync
+DisableAppSyncSettingSyncUserOverride
+DWORD:0
+
+; Do not sync browser settings: Enabled
+Computer
+Software\Policies\Microsoft\Windows\SettingSync
+DisableWebBrowserSettingSync
+DWORD:2
+
+; ...and users may not turn browser syncing back on
+Computer
+Software\Policies\Microsoft\Windows\SettingSync
+DisableWebBrowserSettingSyncUserOverride
+DWORD:0
+
+; Do not sync desktop personalization: Enabled
+Computer
+Software\Policies\Microsoft\Windows\SettingSync
+DisableDesktopThemeSettingSync
+DWORD:2
+
+; ...and users may not turn desktop personalization syncing back on
+Computer
+Software\Policies\Microsoft\Windows\SettingSync
+DisableDesktopThemeSettingSyncUserOverride
+DWORD:0
+
+; Do not sync language preferences settings: Enabled
+Computer
+Software\Policies\Microsoft\Windows\SettingSync
+DisableLanguageSettingSync
+DWORD:2
+
+; ...and users may not turn language preferences syncing back on
+Computer
+Software\Policies\Microsoft\Windows\SettingSync
+DisableLanguageSettingSyncUserOverride
+DWORD:0
+
+; Do not sync other Windows settings: Enabled
+Computer
+Software\Policies\Microsoft\Windows\SettingSync
+DisableWindowsSettingSync
+DWORD:2
+
+; ...and users may not turn other Windows settings syncing back on
+Computer
+Software\Policies\Microsoft\Windows\SettingSync
+DisableWindowsSettingSyncUserOverride
+DWORD:0
+
+; Do not sync passwords: Enabled
+Computer
+Software\Policies\Microsoft\Windows\SettingSync
+DisableCredentialsSettingSync
+DWORD:2
+
+; ...and users may not turn password syncing back on
+Computer
+Software\Policies\Microsoft\Windows\SettingSync
+DisableCredentialsSettingSyncUserOverride
+DWORD:0
+
+; Do not sync personalize: Enabled
+Computer
+Software\Policies\Microsoft\Windows\SettingSync
+DisablePersonalizationSettingSync
+DWORD:2
+
+; ...and users may not turn personalize syncing back on
+Computer
+Software\Policies\Microsoft\Windows\SettingSync
+DisablePersonalizationSettingSyncUserOverride
+DWORD:0
+
+; Do not sync start settings: Enabled
+Computer
+Software\Policies\Microsoft\Windows\SettingSync
+DisableStartLayoutSettingSync
+DWORD:2
+
+; ...and users may not turn start layout syncing back on
+Computer
+Software\Policies\Microsoft\Windows\SettingSync
+DisableStartLayoutSettingSyncUserOverride
+DWORD:0
+
+; --- AI features ---
+; Copilot is also turned off per user in User.txt, and its app is removed under App removal below.
+
+; Allow Recall to be enabled: Disabled
+Computer
+Software\Policies\Microsoft\Windows\WindowsAI
+AllowRecallEnablement
+DWORD:0
+
+; Turn off saving snapshots for use with Recall: Enabled
+Computer
+Software\Policies\Microsoft\Windows\WindowsAI
+DisableAIDataAnalysis
+DWORD:1
+
+; Disable Click to Do: Enabled
+Computer
+Software\Policies\Microsoft\Windows\WindowsAI
+DisableClickToDo
+DWORD:1
+
+; Disable Settings agentic search experience: Enabled
+Computer
+Software\Policies\Microsoft\Windows\WindowsAI
+DisableSettingsAgent
+DWORD:1
+
+; Configure Agent Connectors: Force Disable
+Computer
+Software\Policies\Microsoft\Windows\WindowsAI
+ConfigureAgentConnectors
+DWORD:2
+
+; Disable Copilot Pin Screen: Enabled
+Computer
+Software\Policies\Microsoft\Windows\CloudContent
+DisableCopilotPinScreen
+DWORD:1
+
+; Paint: Disable Image Creator: Enabled
+Computer
+Software\Microsoft\Windows\CurrentVersion\Policies\Paint
+DisableImageCreator
+DWORD:1
+
+; Paint: Disable Cocreator: Enabled
+Computer
+Software\Microsoft\Windows\CurrentVersion\Policies\Paint
+DisableCocreator
+DWORD:1
+
+; Paint: Disable generative fill: Enabled
+Computer
+Software\Microsoft\Windows\CurrentVersion\Policies\Paint
+DisableGenerativeFill
+DWORD:1
+
+; Notepad: Disable AI features in Notepad: Enabled
+Computer
+Software\Policies\WindowsNotepad
+DisableAIFeatures
+DWORD:1
+
+; --- Microsoft Edge ---
+; Edge stays installed and is quietened by policy. Sign-in and sync are left alone.
+
+; Edge: first run and default-browser prompts
+
+; Hide the First-run experience and splash screen: Enabled
+Computer
+Software\Policies\Microsoft\Edge
+HideFirstRunExperience
+DWORD:1
+
+; Automatically import another browser's data and settings at first run: Disables automatic import
+Computer
+Software\Policies\Microsoft\Edge
+AutoImportAtFirstRun
+DWORD:4
+
+; Set Microsoft Edge as default browser: Disabled (Edge never checks or asks)
+Computer
+Software\Policies\Microsoft\Edge
+DefaultBrowserSettingEnabled
+DWORD:0
+
+; Enables default browser settings campaigns: Disabled
+Computer
+Software\Policies\Microsoft\Edge
+DefaultBrowserSettingsCampaignEnabled
+DWORD:0
+
+; Allow notifications to set Microsoft Edge as default PDF reader: Disabled
+Computer
+Software\Policies\Microsoft\Edge
+ShowPDFDefaultRecommendationsEnabled
+DWORD:0
+
+; Allow Pin to taskbar wizard: Disabled
+Computer
+Software\Policies\Microsoft\Edge
+PinningWizardAllowed
+DWORD:0
+
+; Edge: promotions, recommendations and shopping
+
+; Allow feature recommendations and browser assistance notifications from Microsoft Edge: Disabled
+Computer
+Software\Policies\Microsoft\Edge
+ShowRecommendationsEnabled
+DWORD:0
+
+; Choose whether users can receive customized background images and text, suggestions, notifications, and tips for Microsoft services: Disabled
+Computer
+Software\Policies\Microsoft\Edge
+SpotlightExperiencesAndRecommendationsEnabled
+DWORD:0
+
+; Shopping in Microsoft Edge Enabled: Disabled
+Computer
+Software\Policies\Microsoft\Edge
+EdgeShoppingAssistantEnabled
+DWORD:0
+
+; Show Microsoft Rewards experiences: Disabled
+Computer
+Software\Policies\Microsoft\Edge
+ShowMicrosoftRewards
+DWORD:0
+
+; Microsoft Edge Insider Promotion Enabled: Disabled
+Computer
+Software\Policies\Microsoft\Edge
+MicrosoftEdgeInsiderPromotionEnabled
+DWORD:0
+
+; Shows button on native PDF viewer to sign up for Adobe Acrobat subscription: Disabled
+Computer
+Software\Policies\Microsoft\Edge
+ShowAcrobatSubscriptionButton
+DWORD:0
+
+; Enable Microsoft Bing trending suggestions in the address bar: Disabled
+Computer
+Software\Policies\Microsoft\Edge
+AddressBarTrendingSuggestEnabled
+DWORD:0
+
+; Edge: new tab page
+
+; Allow Microsoft content on the new tab page: Disabled (the news feed)
+Computer
+Software\Policies\Microsoft\Edge
+NewTabPageContentEnabled
+DWORD:0
+
+; Hide the default top sites from the new tab page: Enabled (the sponsored tiles)
+Computer
+Software\Policies\Microsoft\Edge
+NewTabPageHideDefaultTopSites
+DWORD:1
+
+; Disable Bing chat entry-points on Microsoft Edge Enterprise new tab page: entry points off
+Computer
+Software\Policies\Microsoft\Edge
+NewTabPageBingChatEnabled
+DWORD:0
+
+; Edge: sidebar and Copilot in Edge
+
+; Show Hubs Sidebar: Disabled
+Computer
+Software\Policies\Microsoft\Edge
+HubsSidebarEnabled
+DWORD:0
+
+; Standalone Sidebar Enabled: Disabled
+Computer
+Software\Policies\Microsoft\Edge
+StandaloneHubsSidebarEnabled
+DWORD:0
+
+; Enable the Search bar: Disabled
+Computer
+Software\Policies\Microsoft\Edge
+SearchbarAllowed
+DWORD:0
+
+; Allow the Search bar at Windows startup: Disabled
+Computer
+Software\Policies\Microsoft\Edge
+SearchbarIsEnabledOnStartup
+DWORD:0
+
+; Enable Copilot address bar suggestions: Disabled
+Computer
+Software\Policies\Microsoft\Edge
+CopilotAddressBarSuggestionsEnabled
+DWORD:0
+
+; Controls the availability of browsing with Copilot in Microsoft Edge: Disabled
+Computer
+Software\Policies\Microsoft\Edge
+AllowBrowsingWithCopilot
+DWORD:0
+
+; Allow Copilot to take browser actions on your behalf: Disabled
+Computer
+Software\Policies\Microsoft\Edge
+CopilotCoworkToolActionsEnabled
+DWORD:0
+
+; Settings for GenAI local foundational model: Do not download model
+Computer
+Software\Policies\Microsoft\Edge
+GenAILocalFoundationalModelSettings
+DWORD:1
+
+; Edge: running in the background
+
+; Enable startup boost: Disabled
+Computer
+Software\Policies\Microsoft\Edge
+StartupBoostEnabled
+DWORD:0
+
+; Continue running background apps after Microsoft Edge closes: Disabled
+Computer
+Software\Policies\Microsoft\Edge
+BackgroundModeEnabled
+DWORD:0
+
+; Launch Microsoft Edge on Windows startup: Disabled
+Computer
+Software\Policies\Microsoft\Edge
+LaunchEdgeOnWindowsStartupEnabled
+DWORD:0
+
+; Edge: diagnostic data and feedback
+
+; Send required and optional diagnostic data about browser usage: Required data only
+Computer
+Software\Policies\Microsoft\Edge
+DiagnosticData
+DWORD:1
+
+; Allow personalization of ads, Microsoft Edge, search, news and other Microsoft services: Disabled
+Computer
+Software\Policies\Microsoft\Edge
+PersonalizationReportingEnabled
+DWORD:0
+
+; Allow user feedback: Disabled
+Computer
+Software\Policies\Microsoft\Edge
+UserFeedbackAllowed
+DWORD:0
+
+; Edge: updater
+
+; Microsoft Edge Update: Create Desktop Shortcut upon install default: Disabled
+Computer
+Software\Policies\Microsoft\EdgeUpdate
+CreateDesktopShortcutDefault
+DWORD:0
+
+; --- App removal ---
+; "Remove Default Microsoft Store packages from the system" (Windows 11 Enterprise 24H2 and later).
+; Apps are removed at the next sign-in after this policy is applied, and cannot be reinstalled while it is.
+; Every app the policy lists is given a value, as the Group Policy editor does: 1 removes, 0 keeps.
+; On Windows 10 this policy does nothing; Customize-Windows.ps1 removes apps itself there.
+; The Copilot app is removed here although it is not in the script's Windows 10 list: Windows 10 has no such app.
+
+; Remove Default Microsoft Store packages from the system: Enabled
+Computer
+Software\Policies\Microsoft\Windows\Appx\RemoveDefaultMicrosoftStorePackages
+Enabled
+DWORD:1
+
+; Removed:
+
+; Feedback Hub
+Computer
+Software\Policies\Microsoft\Windows\Appx\RemoveDefaultMicrosoftStorePackages\Microsoft.WindowsFeedbackHub_8wekyb3d8bbwe
+RemovePackage
+DWORD:1
+
+; Microsoft 365 Copilot
+Computer
+Software\Policies\Microsoft\Windows\Appx\RemoveDefaultMicrosoftStorePackages\Microsoft.MicrosoftOfficeHub_8wekyb3d8bbwe
+RemovePackage
+DWORD:1
+
+; Microsoft Clipchamp
+Computer
+Software\Policies\Microsoft\Windows\Appx\RemoveDefaultMicrosoftStorePackages\Clipchamp.Clipchamp_yxz26nhyzhsrt
+RemovePackage
+DWORD:1
+
+; Microsoft Copilot
+Computer
+Software\Policies\Microsoft\Windows\Appx\RemoveDefaultMicrosoftStorePackages\Microsoft.Copilot_8wekyb3d8bbwe
+RemovePackage
+DWORD:1
+
+; Microsoft News
+Computer
+Software\Policies\Microsoft\Windows\Appx\RemoveDefaultMicrosoftStorePackages\Microsoft.BingNews_8wekyb3d8bbwe
+RemovePackage
+DWORD:1
+
+; Microsoft Photos
+Computer
+Software\Policies\Microsoft\Windows\Appx\RemoveDefaultMicrosoftStorePackages\Microsoft.Windows.Photos_8wekyb3d8bbwe
+RemovePackage
+DWORD:1
+
+; Microsoft Solitaire Collection
+Computer
+Software\Policies\Microsoft\Windows\Appx\RemoveDefaultMicrosoftStorePackages\Microsoft.MicrosoftSolitaireCollection_8wekyb3d8bbwe
+RemovePackage
+DWORD:1
+
+; Microsoft Sticky Notes
+Computer
+Software\Policies\Microsoft\Windows\Appx\RemoveDefaultMicrosoftStorePackages\Microsoft.MicrosoftStickyNotes_8wekyb3d8bbwe
+RemovePackage
+DWORD:1
+
+; MSN Weather
+Computer
+Software\Policies\Microsoft\Windows\Appx\RemoveDefaultMicrosoftStorePackages\Microsoft.BingWeather_8wekyb3d8bbwe
+RemovePackage
+DWORD:1
+
+; Outlook for Windows
+Computer
+Software\Policies\Microsoft\Windows\Appx\RemoveDefaultMicrosoftStorePackages\Microsoft.OutlookForWindows_8wekyb3d8bbwe
+RemovePackage
+DWORD:1
+
+; Paint
+Computer
+Software\Policies\Microsoft\Windows\Appx\RemoveDefaultMicrosoftStorePackages\Microsoft.Paint_8wekyb3d8bbwe
+RemovePackage
+DWORD:1
+
+; Quick Assist
+Computer
+Software\Policies\Microsoft\Windows\Appx\RemoveDefaultMicrosoftStorePackages\MicrosoftCorporationII.QuickAssist_8wekyb3d8bbwe
+RemovePackage
+DWORD:1
+
+; Windows Media Player
+Computer
+Software\Policies\Microsoft\Windows\Appx\RemoveDefaultMicrosoftStorePackages\Microsoft.ZuneMusic_8wekyb3d8bbwe
+RemovePackage
+DWORD:1
+
+; Windows Sound Recorder
+Computer
+Software\Policies\Microsoft\Windows\Appx\RemoveDefaultMicrosoftStorePackages\Microsoft.WindowsSoundRecorder_8wekyb3d8bbwe
+RemovePackage
+DWORD:1
+
+; Kept:
+
+; Microsoft Teams
+Computer
+Software\Policies\Microsoft\Windows\Appx\RemoveDefaultMicrosoftStorePackages\MSTeams_8wekyb3d8bbwe
+RemovePackage
+DWORD:0
+
+; Microsoft To Do
+Computer
+Software\Policies\Microsoft\Windows\Appx\RemoveDefaultMicrosoftStorePackages\Microsoft.Todos_8wekyb3d8bbwe
+RemovePackage
+DWORD:0
+
+; Snipping Tool
+Computer
+Software\Policies\Microsoft\Windows\Appx\RemoveDefaultMicrosoftStorePackages\Microsoft.ScreenSketch_8wekyb3d8bbwe
+RemovePackage
+DWORD:0
+
+; Windows Calculator
+Computer
+Software\Policies\Microsoft\Windows\Appx\RemoveDefaultMicrosoftStorePackages\Microsoft.WindowsCalculator_8wekyb3d8bbwe
+RemovePackage
+DWORD:0
+
+; Windows Camera
+Computer
+Software\Policies\Microsoft\Windows\Appx\RemoveDefaultMicrosoftStorePackages\Microsoft.WindowsCamera_8wekyb3d8bbwe
+RemovePackage
+DWORD:0
+
+; Windows Notepad
+Computer
+Software\Policies\Microsoft\Windows\Appx\RemoveDefaultMicrosoftStorePackages\Microsoft.WindowsNotepad_8wekyb3d8bbwe
+RemovePackage
+DWORD:0
+
+; Windows Terminal
+Computer
+Software\Policies\Microsoft\Windows\Appx\RemoveDefaultMicrosoftStorePackages\Microsoft.WindowsTerminal_8wekyb3d8bbwe
+RemovePackage
+DWORD:0
+
+; Xbox Gaming App
+Computer
+Software\Policies\Microsoft\Windows\Appx\RemoveDefaultMicrosoftStorePackages\Microsoft.GamingApp_8wekyb3d8bbwe
+RemovePackage
+DWORD:0
+
+; Xbox Identity Provider
+Computer
+Software\Policies\Microsoft\Windows\Appx\RemoveDefaultMicrosoftStorePackages\Microsoft.XboxIdentityProvider_8wekyb3d8bbwe
+RemovePackage
+DWORD:0
+
+; Xbox Speech To Text Overlay
+Computer
+Software\Policies\Microsoft\Windows\Appx\RemoveDefaultMicrosoftStorePackages\Microsoft.XboxSpeechToTextOverlay_8wekyb3d8bbwe
+RemovePackage
+DWORD:0
+
+; Xbox TCUI
+Computer
+Software\Policies\Microsoft\Windows\Appx\RemoveDefaultMicrosoftStorePackages\Microsoft.Xbox.TCUI_8wekyb3d8bbwe
+RemovePackage
+DWORD:0
+
+; Specify additional package family names to remove: Get Help, Get Started, People, Power Automate, Dev Home,
+; Alarms, Mail and Calendar, Maps, Phone Link, Movies & TV
+Computer
+Software\Policies\Microsoft\Windows\Appx\RemoveDefaultMicrosoftStorePackages
+DynamicRemovalList
+MULTISZ:Microsoft.GetHelp_8wekyb3d8bbwe\0Microsoft.Getstarted_8wekyb3d8bbwe\0Microsoft.People_8wekyb3d8bbwe\0Microsoft.PowerAutomateDesktop_8wekyb3d8bbwe\0Microsoft.Windows.DevHome_8wekyb3d8bbwe\0Microsoft.WindowsAlarms_8wekyb3d8bbwe\0microsoft.windowscommunicationsapps_8wekyb3d8bbwe\0Microsoft.WindowsMaps_8wekyb3d8bbwe\0Microsoft.YourPhone_8wekyb3d8bbwe\0Microsoft.ZuneVideo_8wekyb3d8bbwe
+
+; ======================================================================
+; Protection
+;
+; The few settings from Microsoft's 26H2 Security Baseline that are worth
+; having on a home machine. Values are the Baseline's unless noted.
+; ======================================================================
+
+; --- Microsoft Defender Antivirus ---
+
+; Configure detection for potentially unwanted applications: Block
+Computer
+Software\Policies\Microsoft\Windows Defender
+PUAProtection
+DWORD:1
+
+; Configure the 'Block at First Sight' feature: Enabled
+Computer
+Software\Policies\Microsoft\Windows Defender\Spynet
+DisableBlockAtFirstSeen
+DWORD:0
+
+; Sample submission (Spynet\SubmitSamplesConsent) is deliberately left at the Windows default.
+
+; Prevent users and apps from accessing dangerous websites: Block
+Computer
+Software\Policies\Microsoft\Windows Defender\Windows Defender Exploit Guard\Network Protection
+EnableNetworkProtection
+DWORD:1
+
+; --- Attack surface reduction rules (1 = block, 2 = audit) ---
+
+; Configure Attack Surface Reduction rules: Enabled
+Computer
+Software\Policies\Microsoft\Windows Defender\Windows Defender Exploit Guard\ASR
+ExploitGuard_ASR_Rules
+DWORD:1
+
+; Block Office applications from injecting code into other processes
+Computer
+Software\Policies\Microsoft\Windows Defender\Windows Defender Exploit Guard\ASR\Rules
+75668c1f-73b5-4cf0-bb93-3ecf5cb7cc84
+SZ:1
+
+; Block Office applications from creating executable content
+Computer
+Software\Policies\Microsoft\Windows Defender\Windows Defender Exploit Guard\ASR\Rules
+3b576869-a4ec-4529-8536-b80a7769e899
+SZ:1
+
+; Block all Office applications from creating child processes
+Computer
+Software\Policies\Microsoft\Windows Defender\Windows Defender Exploit Guard\ASR\Rules
+d4f940ab-401b-4efc-aadc-ad5f3c50688a
+SZ:1
+
+; Block Win32 API calls from Office macros
+Computer
+Software\Policies\Microsoft\Windows Defender\Windows Defender Exploit Guard\ASR\Rules
+92e97fa1-2edf-4476-bdd6-9dd0b4dddc7b
+SZ:1
+
+; Block execution of potentially obfuscated scripts
+Computer
+Software\Policies\Microsoft\Windows Defender\Windows Defender Exploit Guard\ASR\Rules
+5beb7efe-fd9a-4556-801d-275e5ffc04cc
+SZ:1
+
+; Block JavaScript or VBScript from launching downloaded executable content
+Computer
+Software\Policies\Microsoft\Windows Defender\Windows Defender Exploit Guard\ASR\Rules
+d3e037e1-3eb8-44c8-a917-57927947596d
+SZ:1
+
+; Block executable content from email client and webmail
+Computer
+Software\Policies\Microsoft\Windows Defender\Windows Defender Exploit Guard\ASR\Rules
+be9ba2d9-53ea-4cdc-84e5-9b1eeee46550
+SZ:1
+
+; Block credential stealing from the Windows local security authority subsystem (lsass.exe)
+Computer
+Software\Policies\Microsoft\Windows Defender\Windows Defender Exploit Guard\ASR\Rules
+9e6c4e1f-7d60-472f-ba1a-a39ef669e4b2
+SZ:1
+
+; Block untrusted and unsigned processes that run from USB
+Computer
+Software\Policies\Microsoft\Windows Defender\Windows Defender Exploit Guard\ASR\Rules
+b2b3f03d-6a65-4f7b-a9c7-1c7ef74a9ba4
+SZ:1
+
+; Block Office communication application from creating child processes
+Computer
+Software\Policies\Microsoft\Windows Defender\Windows Defender Exploit Guard\ASR\Rules
+26190899-1602-49e8-8b27-eb1d0a1ce869
+SZ:1
+
+; Block Adobe Reader from creating child processes
+Computer
+Software\Policies\Microsoft\Windows Defender\Windows Defender Exploit Guard\ASR\Rules
+7674ba52-37eb-4a4f-a9a1-f0f9a1619a2c
+SZ:1
+
+; Use advanced protection against ransomware
+Computer
+Software\Policies\Microsoft\Windows Defender\Windows Defender Exploit Guard\ASR\Rules
+c1db55ab-c21a-4637-bb3f-a12568109d35
+SZ:1
+
+; Block persistence through WMI event subscription
+Computer
+Software\Policies\Microsoft\Windows Defender\Windows Defender Exploit Guard\ASR\Rules
+e6db77e5-3df2-4cf1-b95a-636979351e5b
+SZ:1
+
+; Block abuse of exploited vulnerable signed drivers
+Computer
+Software\Policies\Microsoft\Windows Defender\Windows Defender Exploit Guard\ASR\Rules
+56a863a9-875e-4185-98a7-b882c64b5ce5
+SZ:1
+
+; Block process creations originating from PSExec and WMI commands (audit only)
+Computer
+Software\Policies\Microsoft\Windows Defender\Windows Defender Exploit Guard\ASR\Rules
+d1e49aac-8f56-4280-b9ba-993a6d77406c
+SZ:2
+
+; --- SmartScreen ---
+
+; Configure Windows Defender SmartScreen: Enabled
+Computer
+Software\Policies\Microsoft\Windows\System
+EnableSmartScreen
+DWORD:1
+
+; ...at Warn. The Baseline uses Block, which stops unsigned tools and mods outright.
+Computer
+Software\Policies\Microsoft\Windows\System
+ShellSmartScreenLevel
+SZ:Warn
+
+; Enhanced Phishing Protection: Service Enabled
+Computer
+Software\Policies\Microsoft\Windows\WTDS\Components
+ServiceEnabled
+DWORD:1
+
+; Enhanced Phishing Protection: Notify Malicious
+Computer
+Software\Policies\Microsoft\Windows\WTDS\Components
+NotifyMalicious
+DWORD:1
+
+; Enhanced Phishing Protection: Notify Password Reuse
+Computer
+Software\Policies\Microsoft\Windows\WTDS\Components
+NotifyPasswordReuse
+DWORD:1
+
+; Enhanced Phishing Protection: Notify Unsafe App
+Computer
+Software\Policies\Microsoft\Windows\WTDS\Components
+NotifyUnsafeApp
+DWORD:1
+
+; --- Network and removable media ---
+
+; Turn off multicast name resolution (LLMNR): Enabled
+Computer
+Software\Policies\Microsoft\Windows NT\DNSClient
+EnableMulticast
+DWORD:0
+
+; Configure NetBIOS settings: Disable NetBIOS name resolution
 Computer
 Software\Policies\Microsoft\Windows NT\DNSClient
 EnableNetbios
 DWORD:0
 
+; Turn off Autoplay: Enabled, all drives
+Computer
+Software\Microsoft\Windows\CurrentVersion\Policies\Explorer
+NoDriveTypeAutoRun
+DWORD:255
+
+; Set the default behavior for AutoRun: Do not execute any autorun commands
+Computer
+Software\Microsoft\Windows\CurrentVersion\Policies\Explorer
+NoAutorun
+DWORD:1
+
+; Disallow Autoplay for non-volume devices: Enabled
+Computer
+Software\Policies\Microsoft\Windows\Explorer
+NoAutoplayfornonVolume
+DWORD:1
+
+; --- Lock on idle ---
+
+; Interactive logon: Machine inactivity limit: 900 seconds
+Computer
+Software\Microsoft\Windows\CurrentVersion\Policies\System
+InactivityTimeoutSecs
+DWORD:900
