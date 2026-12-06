@@ -211,6 +211,14 @@ Software\Policies\Microsoft\Windows\WindowsUpdate
 ActiveHoursEnd
 DWORD:0
 
+; --- Notifications ---
+
+; Windows Security: Hide non-critical notifications: Enabled (critical ones still appear)
+Computer
+Software\Policies\Microsoft\Windows Defender Security Center\Notifications
+DisableEnhancedNotifications
+DWORD:1
+
 ; --- Apps ---
 
 ; Archive infrequently used apps: Disabled
@@ -418,6 +426,12 @@ Software\Policies\WindowsNotepad
 DisableAIFeatures
 DWORD:1
 
+; Let Windows apps make use of Text and image generation features of Windows: Force Deny
+Computer
+Software\Policies\Microsoft\Windows\AppPrivacy
+LetAppsAccessSystemAIModels
+DWORD:2
+
 ; --- Microsoft Edge ---
 ; Edge stays installed and is quietened by policy. Sign-in and sync are left alone.
 
@@ -572,6 +586,107 @@ Computer
 Software\Policies\Microsoft\Edge
 GenAILocalFoundationalModelSettings
 DWORD:1
+
+; Edge: other AI features
+; Every policy in the pinned Edge templates that is about Copilot, AI or generated content is set
+; here or above, or skipped for a reason given here. Signing in to Edge and Edge's own sync are
+; left alone: nothing in the Overlay turns them off.
+; Skipped as moot once the features above are off: the Copilot new tab page's feed tab policies,
+;   the allow and block lists for Copilot browser use, and search in the sidebar.
+; Skipped as obsolete: the Discover policies, the Browsing with Copilot URL lists, and Copilot with
+;   Commercial Data Protection page context.
+; Skipped because the owner starts them: Translate, Read aloud, Live captions, video translation,
+;   image search and image descriptions, and Remix (shown only if the owner pins it).
+; Skipped because it is a protection: the scareware blocker.
+
+; Control access to AI-enhanced search in History: Disabled (history search matches exact words only)
+Computer
+Software\Policies\Microsoft\Edge
+EdgeHistoryAISearchEnabled
+DWORD:0
+
+; Enable tab organization suggestions: Disabled (also removes "Group similar tabs"; manual tab groups stay)
+Computer
+Software\Policies\Microsoft\Edge
+TabServicesEnabled
+DWORD:0
+
+; Enables DALL-E themes generation: Disabled
+Computer
+Software\Policies\Microsoft\Edge
+AIGenThemesEnabled
+DWORD:0
+
+; Allow pages to use the built-in AI APIs: Disabled
+Computer
+Software\Policies\Microsoft\Edge
+BuiltInAIAPIsEnabled
+DWORD:0
+
+; Text prediction enabled by default: Disabled
+Computer
+Software\Policies\Microsoft\Edge
+TextPredictionEnabled
+DWORD:0
+
+; Machine learning powered autofill suggestions: Disabled (autofill itself stays)
+Computer
+Software\Policies\Microsoft\Edge
+EdgeAutofillMlEnabled
+DWORD:0
+
+; Control Blueprint GWA availability: GenerateWebApp (GWA) is unavailable (sends tab content to Copilot to make apps)
+Computer
+Software\Policies\Microsoft\Edge
+BlueprintGWAAvailability
+DWORD:0
+
+; The rest apply only to work or school (Microsoft Entra ID) profiles, by Microsoft's own description.
+; With a personal Microsoft account they do nothing; the entries under "sidebar and Copilot in Edge"
+; do that work. They are set so that a work profile added later is as Quiet.
+
+; Enable the Copilot new tab page: Disabled
+Computer
+Software\Policies\Microsoft\Edge
+CopilotNewTabPageEnabled
+DWORD:0
+
+; Control Copilot access to page context for Microsoft Entra ID profiles: Disabled
+Computer
+Software\Policies\Microsoft\Edge
+CopilotPageContext
+DWORD:0
+
+; Control Copilot access to Microsoft Edge page content, browsing history, and video transcript for Entra account
+; user profiles when using Copilot in the Microsoft Edge sidepane: Disabled
+Computer
+Software\Policies\Microsoft\Edge
+EdgeEntraCopilotPageContext
+DWORD:0
+
+; Allow sharing tenant-approved browsing history with Microsoft 365 Copilot Search: Disabled
+Computer
+Software\Policies\Microsoft\Edge
+ShareBrowsingHistoryWithCopilotSearchAllowed
+DWORD:0
+
+; Control whether Microsoft 365 Copilot Chat shows in the Microsoft Edge for Business toolbar: Disabled
+Computer
+Software\Policies\Microsoft\Edge
+Microsoft365CopilotChatIconEnabled
+DWORD:0
+
+; Automatically open Copilot side pane with contextual insights for links opened from Outlook: Disabled
+Computer
+Software\Policies\Microsoft\Edge
+M365LinksAutoOpenCopilotEnabled
+DWORD:0
+
+; Control access to Microsoft 365 Copilot writing assistance in Microsoft Edge for Business: Disabled
+Computer
+Software\Policies\Microsoft\Edge
+ComposeInlineEnabled
+DWORD:0
 
 ; Edge: running in the background
 

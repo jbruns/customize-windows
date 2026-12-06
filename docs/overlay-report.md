@@ -38,6 +38,7 @@ Policy names come from the Windows 11 26H2, Microsoft Edge 158 and Windows Notep
 | Turn off auto-restart for updates during active hours | Enabled | `Software\Policies\Microsoft\Windows\WindowsUpdate!SetActiveHours` = `DWORD:1` |
 | Turn off auto-restart for updates during active hours | Start: 6 AM | `Software\Policies\Microsoft\Windows\WindowsUpdate!ActiveHoursStart` = `DWORD:6` |
 | Turn off auto-restart for updates during active hours | End: 12 AM | `Software\Policies\Microsoft\Windows\WindowsUpdate!ActiveHoursEnd` = `DWORD:0` |
+| Hide non-critical notifications | Enabled | `Software\Policies\Microsoft\Windows Defender Security Center\Notifications!DisableEnhancedNotifications` = `DWORD:1` |
 | Archive infrequently used apps | Disabled | `Software\Policies\Microsoft\Windows\Appx!AllowAutomaticAppArchiving` = `DWORD:0` |
 | Do not sync | Enabled | `Software\Policies\Microsoft\Windows\SettingSync!DisableSettingSync` = `DWORD:2` |
 | Do not sync | Allow users to turn syncing on: Off | `Software\Policies\Microsoft\Windows\SettingSync!DisableSettingSyncUserOverride` = `DWORD:1` |
@@ -71,6 +72,7 @@ Policy names come from the Windows 11 26H2, Microsoft Edge 158 and Windows Notep
 | Disable Cocreator | Enabled | `Software\Microsoft\Windows\CurrentVersion\Policies\Paint!DisableCocreator` = `DWORD:1` |
 | Disable generative fill | Enabled | `Software\Microsoft\Windows\CurrentVersion\Policies\Paint!DisableGenerativeFill` = `DWORD:1` |
 | Disable AI features in Notepad | Enabled | `Software\Policies\WindowsNotepad!DisableAIFeatures` = `DWORD:1` |
+| Let Windows apps make use of Text and image generation features of Windows | Default for all apps: Force Deny | `Software\Policies\Microsoft\Windows\AppPrivacy!LetAppsAccessSystemAIModels` = `DWORD:2` |
 | Hide the First-run experience and splash screen | Enabled | `Software\Policies\Microsoft\Edge!HideFirstRunExperience` = `DWORD:1` |
 | Automatically import another browser's data and settings at first run | Automatically import another browser's data and settings at first run: Disables automatic import, and the import section of the first-run experience is skipped | `Software\Policies\Microsoft\Edge!AutoImportAtFirstRun` = `DWORD:4` |
 | Set Microsoft Edge as default browser | Disabled | `Software\Policies\Microsoft\Edge!DefaultBrowserSettingEnabled` = `DWORD:0` |
@@ -95,6 +97,20 @@ Policy names come from the Windows 11 26H2, Microsoft Edge 158 and Windows Notep
 | Controls the availability of browsing with Copilot in Microsoft Edge. | Disabled | `Software\Policies\Microsoft\Edge!AllowBrowsingWithCopilot` = `DWORD:0` |
 | Allow Copilot to take browser actions on your behalf. | Disabled | `Software\Policies\Microsoft\Edge!CopilotCoworkToolActionsEnabled` = `DWORD:0` |
 | Settings for GenAI local foundational model | Settings for GenAI local foundational model: Do not download model | `Software\Policies\Microsoft\Edge!GenAILocalFoundationalModelSettings` = `DWORD:1` |
+| Control access to AI-enhanced search in History | Disabled | `Software\Policies\Microsoft\Edge!EdgeHistoryAISearchEnabled` = `DWORD:0` |
+| Enable tab organization suggestions | Disabled | `Software\Policies\Microsoft\Edge!TabServicesEnabled` = `DWORD:0` |
+| Enables DALL-E themes generation | Disabled | `Software\Policies\Microsoft\Edge!AIGenThemesEnabled` = `DWORD:0` |
+| Allow pages to use the built-in AI APIs. | Disabled | `Software\Policies\Microsoft\Edge!BuiltInAIAPIsEnabled` = `DWORD:0` |
+| Text prediction enabled by default | Disabled | `Software\Policies\Microsoft\Edge!TextPredictionEnabled` = `DWORD:0` |
+| Machine learning powered autofill suggestions | Disabled | `Software\Policies\Microsoft\Edge!EdgeAutofillMlEnabled` = `DWORD:0` |
+| Control Blueprint GWA availability | Control Blueprint GWA availability: GenerateWebApp (GWA) is unavailable | `Software\Policies\Microsoft\Edge!BlueprintGWAAvailability` = `DWORD:0` |
+| Enable the Copilot new tab page | Disabled | `Software\Policies\Microsoft\Edge!CopilotNewTabPageEnabled` = `DWORD:0` |
+| Control Copilot access to page context for Microsoft Entra ID profiles | Disabled | `Software\Policies\Microsoft\Edge!CopilotPageContext` = `DWORD:0` |
+| Control Copilot access to Microsoft Edge page content, browsing history, and video transcript for Entra account user profiles when using Copilot in the Microsoft Edge sidepane | Disabled | `Software\Policies\Microsoft\Edge!EdgeEntraCopilotPageContext` = `DWORD:0` |
+| Allow sharing tenant-approved browsing history with Microsoft 365 Copilot Search | Disabled | `Software\Policies\Microsoft\Edge!ShareBrowsingHistoryWithCopilotSearchAllowed` = `DWORD:0` |
+| Control whether Microsoft 365 Copilot Chat shows in the Microsoft Edge for Business toolbar | Disabled | `Software\Policies\Microsoft\Edge!Microsoft365CopilotChatIconEnabled` = `DWORD:0` |
+| Automatically open Copilot side pane with contextual insights for links opened from Outlook | Disabled | `Software\Policies\Microsoft\Edge!M365LinksAutoOpenCopilotEnabled` = `DWORD:0` |
+| Control access to Microsoft 365 Copilot writing assistance in Microsoft Edge for Business | Disabled | `Software\Policies\Microsoft\Edge!ComposeInlineEnabled` = `DWORD:0` |
 | Enable startup boost | Disabled | `Software\Policies\Microsoft\Edge!StartupBoostEnabled` = `DWORD:0` |
 | Continue running background apps after Microsoft Edge closes | Disabled | `Software\Policies\Microsoft\Edge!BackgroundModeEnabled` = `DWORD:0` |
 | Launch Microsoft Edge on Windows startup | Disabled | `Software\Policies\Microsoft\Edge!LaunchEdgeOnWindowsStartupEnabled` = `DWORD:0` |
