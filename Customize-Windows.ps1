@@ -9,7 +9,7 @@ param (
     # Directory holding the Overlay as LGPO text files (Machine.txt and User.txt).
     $OverlayPath = (Join-Path $PSScriptRoot "Overlay"),
 
-    # Array of Windows Optional Features to enable. 
+    # Array of Windows Optional Features to enable.
     # There is an additional check for Hyper-V to ensure the machine is not a VM, so if you want nested virt, no-op that check below.
     $FeaturesToEnable = @(
         "Microsoft-Windows-Subsystem-Linux",
@@ -45,6 +45,8 @@ param (
     ),
 
     # Array of AppX package names that will be uninstalled (for the current user and "online/provisioned").
+    # Used on Windows 10 only. From Windows 11 24H2 the Overlay's app removal policy does this instead, and this list is ignored;
+    # a test checks that the policy removes everything listed here.
     $AppsToRemove = @(
         # Windows 10 specific (not present on Windows 11; skipped there)
         "Microsoft.Office.OneNote",
@@ -92,6 +94,9 @@ $ComputerInfo = Get-ComputerInfo
 If ($ComputerInfo.OsName -like "*Windows Server*") {
     Write-Error "This script does not support Windows Server." -ErrorAction Stop
 }
+
+# The Overlay's app removal policy exists from Windows 11 24H2 (build 26100). Older Windows removes apps here instead.
+$HasAppRemovalPolicy = [int]$ComputerInfo.OsBuildNumber -ge 26100
 
 Switch ($ComputerInfo.CsModel) {
     # Hyper-V
@@ -172,24 +177,42 @@ foreach ($FeatureName in $FeaturesToEnable) {
     }
 }
 
-Write-Host "Removing AppX packages."
-ForEach ($App in $AppsToRemove) {
-	$PackageFullName = (Get-AppxPackage $App).PackageFullName
-    $ProvPackageFullName = (Get-AppxProvisionedPackage -Online | Where-Object {$_.DisplayName -eq $App}).PackageName
-    If ($PackageFullName) {
-		Write-Host "Removing Package: $App"
-		Remove-AppxPackage -package $PackageFullName
-	}
-	Else {
-		Write-Host "Unable to find package: $App"
-	}
-	If ($ProvPackageFullName) {
-		Write-Host "Removing Provisioned Package: $ProvPackageFullName"
-		Remove-AppxProvisionedPackage -online -packagename $ProvPackageFullName
-	}
-	Else {
-		Write-Host "Unable to find provisioned package: $App"
-	}
+If (-Not($HasAppRemovalPolicy)) {
+    Write-Host "Removing AppX packages."
+    ForEach ($App in $AppsToRemove) {
+        $PackageFullName = (Get-AppxPackage $App).PackageFullName
+        $ProvPackageFullName = (Get-AppxProvisionedPackage -Online | Where-Object {$_.DisplayName -eq $App}).PackageName
+        If ($PackageFullName) {
+            Write-Host "Removing Package: $App"
+            Remove-AppxPackage -package $PackageFullName
+        }
+        Else {
+            Write-Host "Unable to find package: $App"
+        }
+        If ($ProvPackageFullName) {
+            Write-Host "Removing Provisioned Package: $ProvPackageFullName"
+            Remove-AppxProvisionedPackage -online -packagename $ProvPackageFullName
+        }
+        Else {
+            Write-Host "Unable to find provisioned package: $App"
+        }
+    }
+}
+Else {
+    # The Overlay turns Recall off by policy; also remove its optional feature where Windows offers one.
+    # The lookup throws on machines where the feature does not exist.
+    $Recall = $null
+    Try {
+        $Recall = Get-WindowsOptionalFeature -Online -FeatureName "Recall" -ErrorAction Stop
+    }
+    Catch {
+        Write-Verbose "No Recall feature on this machine."
+    }
+    If ($Recall -and ($Recall.State -ne "DisabledWithPayloadRemoved")) {
+        Write-Host "Removing the Recall feature."
+        Disable-WindowsOptionalFeature -Online -FeatureName "Recall" -Remove -NoRestart
+    }
+    Write-Host "Apps are removed by policy at the next sign-in."
 }
 
 $OneDriveSetup = @("$env:SystemRoot\System32\OneDriveSetup.exe", "$env:SystemRoot\SysWOW64\OneDriveSetup.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1

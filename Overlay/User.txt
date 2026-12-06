@@ -2,95 +2,121 @@
 ;
 ; LGPO text. Apply with: LGPO.exe /t <this file>
 ; Each entry is four lines: configuration, registry key, value name, action.
+; The comment above each entry names the Group Policy setting and says what the value does.
+; Everything here is Quiet (see GLOSSARY.md), except where an entry says otherwise.
 
-User
-Software\Microsoft\Windows\CurrentVersion\Policies\DataCollection
-MicrosoftEdgeDataOptIn
-DWORD:0
+; ======================================================================
+; Quiet
+;
+; Settings that stop Windows doing things unprompted.
+; ======================================================================
 
+; --- Windows spotlight, tips and suggestions ---
 
-User
-Software\Microsoft\Windows\CurrentVersion\Policies\Explorer
-NoAutoTrayNotify
-DWORD:1
-
-
-User
-Software\Policies\Microsoft\Windows\CloudContent
-ConfigureWindowsSpotlight
-DWORD:2
-
-User
-Software\Policies\Microsoft\Windows\CloudContent
-IncludeEnterpriseSpotlight
-DWORD:0
-
-User
-Software\Policies\Microsoft\Windows\CloudContent
-DisableThirdPartySuggestions
-DWORD:1
-
-User
-Software\Policies\Microsoft\Windows\CloudContent
-DisableTailoredExperiencesWithDiagnosticData
-DWORD:1
-
+; Turn off all Windows spotlight features: Enabled
 User
 Software\Policies\Microsoft\Windows\CloudContent
 DisableWindowsSpotlightFeatures
 DWORD:1
 
+; Configure Windows spotlight on lock screen: Disabled
 User
 Software\Policies\Microsoft\Windows\CloudContent
-DisableWindowsSpotlightWindowsWelcomeExperience
-DWORD:1
+ConfigureWindowsSpotlight
+DWORD:2
 
+; ...and no enterprise spotlight content either
 User
 Software\Policies\Microsoft\Windows\CloudContent
-DisableWindowsSpotlightOnActionCenter
-DWORD:1
+IncludeEnterpriseSpotlight
+DWORD:0
 
-User
-Software\Policies\Microsoft\Windows\CloudContent
-DisableWindowsSpotlightOnSettings
-DWORD:1
-
+; Turn off Spotlight collection on Desktop: Enabled
 User
 Software\Policies\Microsoft\Windows\CloudContent
 DisableSpotlightCollectionOnDesktop
 DWORD:1
 
-
+; Turn off Windows Spotlight on Action Center: Enabled
 User
-Software\Policies\Microsoft\Windows\CurrentVersion\AccountNotifications
-DisableAccountNotifications
+Software\Policies\Microsoft\Windows\CloudContent
+DisableWindowsSpotlightOnActionCenter
 DWORD:1
 
-
+; Turn off Windows Spotlight on Settings: Enabled
 User
-Software\Policies\Microsoft\Windows\DataCollection
-AllowTelemetry
+Software\Policies\Microsoft\Windows\CloudContent
+DisableWindowsSpotlightOnSettings
 DWORD:1
 
-
+; Turn off the Windows Welcome Experience: Enabled
 User
-Software\Policies\Microsoft\Windows\Explorer
-HideRecentlyAddedApps
+Software\Policies\Microsoft\Windows\CloudContent
+DisableWindowsSpotlightWindowsWelcomeExperience
 DWORD:1
 
+; Do not suggest third-party content in Windows spotlight: Enabled
+User
+Software\Policies\Microsoft\Windows\CloudContent
+DisableThirdPartySuggestions
+DWORD:1
+
+; Do not use diagnostic data for tailored experiences: Enabled
+User
+Software\Policies\Microsoft\Windows\CloudContent
+DisableTailoredExperiencesWithDiagnosticData
+DWORD:1
+
+; --- Start menu and taskbar ---
+
+; Remove Recommended section from Start Menu: Enabled
 User
 Software\Policies\Microsoft\Windows\Explorer
 HideRecommendedSection
 DWORD:1
 
+; Remove Personalized Website Recommendations from the Recommended section in the Start Menu: Enabled
 User
 Software\Policies\Microsoft\Windows\Explorer
 HideRecommendedPersonalizedSites
 DWORD:1
 
+; Remove "Recently added" list from Start Menu: Enabled
+User
+Software\Policies\Microsoft\Windows\Explorer
+HideRecentlyAddedApps
+DWORD:1
 
+; Turn off account notifications in Start: Enabled
+User
+Software\Policies\Microsoft\Windows\CurrentVersion\AccountNotifications
+DisableAccountNotifications
+DWORD:1
+
+; Turn off notification area cleanup: Enabled (Personalisation, carried over from the old Overlay)
+User
+Software\Microsoft\Windows\CurrentVersion\Policies\Explorer
+NoAutoTrayNotify
+DWORD:1
+
+; --- Copilot ---
+
+; Turn off Windows Copilot: Enabled
 User
 Software\Policies\Microsoft\Windows\WindowsCopilot
 TurnOffWindowsCopilot
 DWORD:1
 
+; --- Diagnostic data ---
+
+; Allow Diagnostic Data: Send required diagnostic data
+User
+Software\Policies\Microsoft\Windows\DataCollection
+AllowTelemetry
+DWORD:1
+
+; Configure collection of browsing data for Desktop Analytics: Do not allow sending intranet or internet history
+User
+Software\Microsoft\Windows\CurrentVersion\Policies\DataCollection
+MicrosoftEdgeDataOptIn
+DWORD:0
