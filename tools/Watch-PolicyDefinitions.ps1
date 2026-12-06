@@ -8,6 +8,9 @@
     release yet, it compares the two and opens a needs-triage issue. The issue is the record that a
     release has been seen: one release, one issue.
 
+    A newer release is compared with the pinned source, so until the pin moves, each later release's
+    issue repeats the earlier one's policies. A release that adds nothing and drops nothing gets no issue.
+
     It never changes the Overlay or any other file in the repository.
 
     Needs the gh command, signed in, unless -DryRun is given.
@@ -17,7 +20,7 @@ param (
     # Print the issue instead of opening it, and do not look for existing issues.
     [switch]$DryRun,
 
-    # Compare against this release instead of looking for one: a hashtable with Name, Type, Url and Key,
+    # Compare against this release instead of looking for one: a hashtable with Name, Type and Url,
     # plus Replaces (the name of the pinned source it supersedes). For trying the comparison out.
     [hashtable]$Release,
 
@@ -33,6 +36,13 @@ Import-Module (Join-Path $PSScriptRoot "OverlayTools.psm1") -Force
 $Config = Import-PowerShellDataFile -LiteralPath (Join-Path $PSScriptRoot "PolicyDefinitions.psd1")
 $UserAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) policy-definitions-watch"
 $script:Problems = 0
+
+# A problem is shown on the workflow run and fails it at the end, without stopping the rest.
+function Write-Problem {
+    param([string]$Message)
+    Write-Host "::warning::$Message"
+    $script:Problems++
+}
 
 function Get-WebText {
     param([string]$Uri)
@@ -58,18 +68,23 @@ function Find-Release {
                 "https://www.microsoft.com/en-us/search/explore?q=Administrative+Templates+(.admx)+for+Windows+11+$($Year + 1)+Update"
             )
             $Html = @(foreach ($Page in $Pages) {
-                    Try { Get-WebText $Page } Catch { Write-Warning "Could not read $Page ($($_.Exception.Message))" }
+                    Try { Get-WebText $Page } Catch { Write-Problem "Could not read $Page ($($_.Exception.Message))" }
                 })
-            If (-Not($Html)) { throw "None of the pages that list Windows administrative templates could be read." }
+            # A page that loads but lists no downloads at all (a bot check, an empty shell) must not pass for "nothing newer".
+            If (-Not(Select-DownloadCenterId -Html $Html -After 0)) {
+                throw "The pages that list Windows administrative templates named no downloads at all."
+            }
             foreach ($Id in (Select-DownloadCenterId -Html $Html -After $Pinned.DownloadId)) {
-                $Found = Read-DownloadCenterPage -Html (Get-WebText "https://www.microsoft.com/en-us/download/details.aspx?id=$Id") -Id $Id
-                If ($Found) { return $Found }
+                Try {
+                    $Candidate = Read-DownloadCenterPage -Html (Get-WebText "https://www.microsoft.com/en-us/download/details.aspx?id=$Id") -Id $Id
+                    If ($Candidate) { return $Candidate }
+                }
+                Catch { Write-Problem "Could not read Download Center page $Id ($($_.Exception.Message))" }
             }
         }
     }
     Catch {
-        Write-Host "::warning::Could not look for a release newer than $($Pinned.Name): $($_.Exception.Message)"
-        $script:Problems++
+        Write-Problem "Could not look for a release newer than $($Pinned.Name): $($_.Exception.Message)"
     }
 }
 
@@ -94,50 +109,52 @@ Try {
         $Number++
         $New = $Item.Release
         $Title = "New policy definitions: $($New.Name)"
-        Write-Host "$($Item.Pinned.Name): found $($New.Name)."
+        Try {
+            Write-Host "$($Item.Pinned.Name): found $($New.Name)."
 
-        If (-Not($DryRun)) {
-            # Open or closed: a release that already has an issue has been seen.
-            $Existing = @(& gh issue list --repo $Repository --state all --search "`"$Title`" in:title" --json title --limit 100 | ConvertFrom-Json)
-            If ($LASTEXITCODE -ne 0) { throw "Could not list issues (gh exit code $LASTEXITCODE)." }
-            If ($Existing | Where-Object { $_.title -eq $Title }) {
-                Write-Host "  An issue for it already exists."
+            If (-Not($DryRun)) {
+                # Open or closed: a release that already has an issue has been seen.
+                $Existing = @(& gh issue list --repo $Repository --state all --search "`"$Title`" in:title" --json title --limit 100 | ConvertFrom-Json)
+                If ($LASTEXITCODE -ne 0) { throw "Could not list issues (gh exit code $LASTEXITCODE)." }
+                If ($Existing | Where-Object { $_.title -eq $Title }) {
+                    Write-Host "  An issue for it already exists."
+                    continue
+                }
+            }
+
+            $OldPath = Join-Path $Work "$Number-pinned"
+            $NewPath = Join-Path $Work "$Number-new"
+            $Download = @{ Name = $New.Name; Type = $New.Type; Url = $New.Url }
+            & (Join-Path $PSScriptRoot "Get-PolicyDefinitions.ps1") -Destination $OldPath -Source $Item.Pinned
+            & (Join-Path $PSScriptRoot "Get-PolicyDefinitions.ps1") -Destination $NewPath -Source $Download
+            $OldDefinitions = Read-PolicyDefinition -Path $OldPath
+            $NewDefinitions = Read-PolicyDefinition -Path $NewPath
+
+            $NewPolicies = @(Compare-PolicyDefinition -Reference $OldDefinitions -Difference $NewDefinitions)
+            $Entries = @("Machine.txt", "User.txt" | ForEach-Object { Read-OverlayFile -Path (Join-Path $OverlayPath $_) })
+            $Lost = @(Find-UndefinedOverlayEntry -Entry $Entries -Reference $OldDefinitions -Difference $NewDefinitions)
+            Write-Host "  $($NewPolicies.Count) new policies; $($Lost.Count) Overlay entries no longer defined."
+            If (-Not($NewPolicies) -and -Not($Lost)) {
+                Write-Host "  Nothing to report."
                 continue
             }
-        }
 
-        $OldPath = Join-Path $Work "$Number-pinned"
-        $NewPath = Join-Path $Work "$Number-new"
-        $Download = @{ Name = $New.Name; Type = $New.Type; Url = $New.Url }
-        & (Join-Path $PSScriptRoot "Get-PolicyDefinitions.ps1") -Destination $OldPath -Source $Item.Pinned
-        & (Join-Path $PSScriptRoot "Get-PolicyDefinitions.ps1") -Destination $NewPath -Source $Download
-        $OldDefinitions = Read-PolicyDefinition -Path $OldPath
-        $NewDefinitions = Read-PolicyDefinition -Path $NewPath
-
-        $NewPolicies = @(Compare-PolicyDefinition -Reference $OldDefinitions -Difference $NewDefinitions)
-        $Entries = @("Machine.txt", "User.txt" | ForEach-Object { Read-OverlayFile -Path (Join-Path $OverlayPath $_) })
-        $Lost = @($Entries | Where-Object {
-                $Id = ('{0}!{1}' -f $_.Key, $_.ValueName).ToLowerInvariant()
-                $OldDefinitions.ContainsKey($Id) -and -Not($NewDefinitions.ContainsKey($Id))
-            })
-        Write-Host "  $($NewPolicies.Count) new policies; $($Lost.Count) Overlay entries no longer defined."
-        If (-Not($NewPolicies) -and -Not($Lost)) {
-            Write-Host "  Nothing to report."
-            continue
+            $ReleaseForIssue = @{}
+            foreach ($Name in @($New.Keys | Where-Object { $_ -ne "Replaces" })) { $ReleaseForIssue[$Name] = $New[$Name] }
+            $Body = ConvertTo-PolicyDefinitionIssue -Release $ReleaseForIssue -PinnedName $Item.Pinned.Name -NewPolicy $NewPolicies -LostEntry $Lost -Keyword $Config.CandidateKeywords
+            If ($DryRun) {
+                Write-Host "----- $Title -----"
+                Write-Host $Body
+                continue
+            }
+            $BodyFile = Join-Path $Work "$Number-issue.md"
+            [System.IO.File]::WriteAllText($BodyFile, $Body, (New-Object System.Text.UTF8Encoding $false))
+            & gh issue create --repo $Repository --title $Title --label "needs-triage" --body-file $BodyFile
+            If ($LASTEXITCODE -ne 0) { throw "Could not open the issue (gh exit code $LASTEXITCODE)." }
         }
-
-        $ReleaseForIssue = @{}
-        foreach ($Name in @($New.Keys | Where-Object { $_ -ne "Replaces" })) { $ReleaseForIssue[$Name] = $New[$Name] }
-        $Body = ConvertTo-PolicyDefinitionIssue -Release $ReleaseForIssue -PinnedName $Item.Pinned.Name -NewPolicy $NewPolicies -LostEntry $Lost -Keyword $Config.CandidateKeywords
-        If ($DryRun) {
-            Write-Host "----- $Title -----"
-            Write-Host $Body
-            continue
+        Catch {
+            Write-Problem "$($New.Name): $($_.Exception.Message)"
         }
-        $BodyFile = Join-Path $Work "$Number-issue.md"
-        [System.IO.File]::WriteAllText($BodyFile, $Body, (New-Object System.Text.UTF8Encoding $false))
-        & gh issue create --repo $Repository --title $Title --label "needs-triage" --body-file $BodyFile
-        If ($LASTEXITCODE -ne 0) { throw "Could not open the issue (gh exit code $LASTEXITCODE)." }
     }
 }
 Finally {

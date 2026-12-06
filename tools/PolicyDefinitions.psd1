@@ -33,7 +33,7 @@
             'Copilot', 'AI', 'Recall', 'Click to Do', 'Agent', 'Recommend', 'Suggest', 'Tips', 'Spotlight', 'Widget', 'News',
             'Feed', 'Consumer', 'Advertis', 'Promot', 'Shopping', 'Rewards', 'Bing', 'Feedback', 'Telemetry', 'Diagnostic',
             'First run', 'Welcome', 'What''s new', 'Sidebar', 'Sync', 'Microsoft account', 'Sign in', 'Sign-in',
-            'Notification', 'Upsell', 'Game', 'Search highlights', 'Cloud content'
+            'Notification', 'Upsell', 'Search highlights', 'Cloud content'
         )
         Protection = @(
             'SmartScreen', 'Defender', 'Phishing', 'Exploit', 'Ransomware', 'Credential', 'Tamper', 'Attack surface',

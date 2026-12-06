@@ -7,7 +7,7 @@ BeforeAll {
 
     function Get-EdgeFeed {
         param([string[]]$Stable, [string[]]$Policy)
-        $release = { param($Version) [pscustomobject]@{ ProductVersion = $Version; Artifacts = @([pscustomobject]@{ Location = "https://example.invalid/$Version/templates.cab" }) } }
+        $release = { param($Version) [pscustomobject]@{ ProductVersion = $Version; Artifacts = @([pscustomobject]@{ Location = "https://example.microsoft.com/$Version/templates.cab" }) } }
         @(
             [pscustomobject]@{ Product = 'Stable'; Releases = @($Stable | ForEach-Object { & $release $_ }) }
             [pscustomobject]@{ Product = 'Policy'; Releases = @($Policy | ForEach-Object { & $release $_ }) }
@@ -28,13 +28,18 @@ Describe 'Select-EdgePolicyRelease' {
         $release = Select-EdgePolicyRelease -Product $feed -PinnedVersion '158.0.10.5'
         $release.Name | Should -Be 'Microsoft Edge 159'
         $release.Version | Should -Be '159.0.2.7'
-        $release.Url | Should -Be 'https://example.invalid/159.0.2.7/templates.cab'
-        $release.Key | Should -Be 'edge-159'
+        $release.Url | Should -Be 'https://example.microsoft.com/159.0.2.7/templates.cab'
+    }
+
+    It 'ignores templates served from anywhere but a Microsoft host' {
+        $feed = Get-EdgeFeed -Stable '159.0.2.7' -Policy '159.0.2.7'
+        $feed[1].Releases[0].Artifacts[0].Location = "https://example.invalid/a'b.cab"
+        Select-EdgePolicyRelease -Product $feed -PinnedVersion '158.0.10.5' | Should -BeNullOrEmpty
     }
 
     It 'compares versions as numbers' {
         $feed = Get-EdgeFeed -Stable '99.0.1.1', '100.0.1.1' -Policy '100.0.1.1'
-        (Select-EdgePolicyRelease -Product $feed -PinnedVersion '99.0.1.1').Key | Should -Be 'edge-100'
+        (Select-EdgePolicyRelease -Product $feed -PinnedVersion '99.0.1.1').Name | Should -Be 'Microsoft Edge 100'
     }
 }
 
@@ -55,13 +60,14 @@ Describe 'Read-DownloadCenterPage' {
         $release = Read-DownloadCenterPage -Html $html -Id 109001
         $release.Name | Should -Be 'Windows 11 2027 Update (27H2)'
         $release.Url | Should -Be 'https://download.microsoft.com/download/abc/Administrative%20Templates%20(.admx)%20for%20Windows%2011%20Sep%202027%20Update.msi'
-        $release.Key | Should -Be 'windows-109001'
+        $release.DownloadId | Should -Be 109001
         $release.Type | Should -Be 'Msi'
     }
 
     It 'ignores pages for anything else' -ForEach @(
         'Download Administrative Templates (.admx) for Windows Server 2025 from Official Microsoft Download Center'
         'Download Group Policy Settings Reference Spreadsheet for Windows 11 2027 Update (27H2) from Official Microsoft Download Center'
+        'Download Administrative Templates (.admx) for Windows 11 <b>@someone</b> from Official Microsoft Download Center'
     ) {
         Read-DownloadCenterPage -Html "<title>$_</title> https://download.microsoft.com/download/abc/file.msi" -Id 1 | Should -BeNullOrEmpty
     }
@@ -100,6 +106,36 @@ Describe 'Compare-PolicyDefinition' {
     }
 }
 
+Describe 'Find-UndefinedOverlayEntry' {
+    BeforeAll {
+        $definition = { param([string[]]$Id) $table = @{}; foreach ($i in $Id) { $table[$i] = @('x') }; $table }
+        $script:Before = & $definition 'software\policies\sample!kept', 'software\policies\sample!gone', 'software\policies\sample\rules!*', 'software\policies\sample\oldrules!*'
+        $script:After = & $definition 'software\policies\sample!kept', 'software\policies\sample\rules!*'
+        $script:Entry = { param($Key, $ValueName) [pscustomobject]@{ Configuration = 'Computer'; Key = $Key; ValueName = $ValueName; Action = 'DWORD:1' } }
+    }
+
+    It 'reports an entry whose value the newer definitions dropped' {
+        $lost = @(Find-UndefinedOverlayEntry -Reference $script:Before -Difference $script:After -Entry @(
+                & $script:Entry 'Software\Policies\Sample' 'Kept'
+                & $script:Entry 'Software\Policies\Sample' 'Gone'
+            ))
+        $lost.Count | Should -Be 1
+        $lost[0].ValueName | Should -Be 'Gone'
+    }
+
+    It 'reports a list row only when the list itself is dropped' {
+        $lost = @(Find-UndefinedOverlayEntry -Reference $script:Before -Difference $script:After -Entry @(
+                & $script:Entry 'Software\Policies\Sample\Rules' 'row-1'
+                & $script:Entry 'Software\Policies\Sample\OldRules' 'row-2'
+            ))
+        $lost.ValueName | Should -Be 'row-2'
+    }
+
+    It 'does not report an entry the older definitions never had' {
+        @(Find-UndefinedOverlayEntry -Reference $script:Before -Difference $script:After -Entry (& $script:Entry 'Software\Elsewhere' 'Timeout')).Count | Should -Be 0
+    }
+}
+
 Describe 'Get-PolicyCandidate' {
     It 'calls "<Name>" <Expected>' -ForEach @(
         @{ Name = 'Turn off Copilot in the sidebar'; Expected = 'Quiet' }
@@ -107,6 +143,7 @@ Describe 'Get-PolicyCandidate' {
         @{ Name = 'Show suggested content'; Expected = 'Quiet' }
         @{ Name = 'Configure SmartScreen'; Expected = 'Protection' }
         @{ Name = 'Profile picker availability'; Expected = $null }
+        @{ Name = 'Set the User-AI string'; Expected = $null }
         @{ Name = 'Block Remix on specified domains'; Expected = $null }
     ) {
         Get-PolicyCandidate -Policy ([pscustomobject]@{ Name = $Name; Policy = 'X' }) -Keyword $script:Keywords | Should -Be $Expected
@@ -116,11 +153,11 @@ Describe 'Get-PolicyCandidate' {
 Describe 'ConvertTo-PolicyDefinitionIssue' {
     BeforeAll {
         $policy = { param($Name, $Id) [pscustomobject]@{ Name = $Name; Policy = $Id; Class = 'Both'; File = 'sample.admx' } }
-        $script:Body = ConvertTo-PolicyDefinitionIssue -PinnedName 'Sample 1' -Keyword $script:Keywords -Release @{ Name = 'Sample 2'; Type = 'CabOfZip'; Url = 'https://example.invalid/2.cab'; Version = '2.0.0.0'; Key = 'sample-2' } -NewPolicy @(
+        $script:Body = ConvertTo-PolicyDefinitionIssue -PinnedName 'Sample 1' -Keyword $script:Keywords -Release @{ Name = 'Sample 2'; Type = 'CabOfZip'; Url = 'https://example.invalid/2.cab'; Version = '2.0.0.0' } -NewPolicy @(
             & $policy 'Turn off Copilot' 'CopilotOff'
             & $policy 'Turn off Copilot' 'CopilotOff_recommended'
             & $policy 'Configure SmartScreen' 'SmartScreen'
-            & $policy 'Set the proxy' 'Proxy'
+            & $policy 'Set the proxy for @someone, see #12 <b>now</b>' 'Proxy'
         ) -LostEntry @([pscustomobject]@{ Configuration = 'Computer'; Key = 'Software\Policies\Sample'; ValueName = 'Gone'; Action = 'DWORD:1' })
     }
 
@@ -132,6 +169,12 @@ Describe 'ConvertTo-PolicyDefinitionIssue' {
         ([regex]::Matches($script:Body, 'Turn off Copilot')).Count | Should -Be 1
     }
 
+    It 'keeps names from Microsoft''s files from becoming mentions, issue links or markup' {
+        $script:Body | Should -Not -Match '@someone'
+        $script:Body | Should -Not -Match '#12'
+        $script:Body | Should -Not -Match '<b>'
+    }
+
     It 'lists Overlay entries the new definitions dropped' {
         $script:Body | Should -Match 'no longer define'
         $script:Body | Should -Match 'Software\\Policies\\Sample!Gone'
@@ -140,13 +183,15 @@ Describe 'ConvertTo-PolicyDefinitionIssue' {
     It 'says how to adopt the new definitions' {
         $script:Body | Should -Match "Url = 'https://example.invalid/2.cab'"
         $script:Body | Should -Match "Version = '2.0.0.0'"
-        $script:Body | Should -Not -Match 'sample-2'
     }
 
     It 'stays within the size GitHub accepts however many policies are new' {
-        $many = 1..5000 | ForEach-Object { [pscustomobject]@{ Name = "A new policy with a fairly long display name number $_"; Policy = "Policy$_"; Class = 'Machine'; File = 'sample.admx' } }
+        $many = 1..5000 | ForEach-Object {
+            $name = "$(@('Copilot', 'SmartScreen', 'Proxy')[$_ % 3]) policy with a long display name that goes on for a while, number $_"
+            [pscustomobject]@{ Name = $name; Policy = "PolicyWithALongIdentifierToo$_"; Class = 'Machine'; File = 'sample.admx' }
+        }
         $body = ConvertTo-PolicyDefinitionIssue -PinnedName 'Sample 1' -Keyword $script:Keywords -Release @{ Name = 'Sample 2' } -NewPolicy $many
         $body.Length | Should -BeLessThan 65536
-        $body | Should -Match 'and 4850 more'
+        ([regex]::Matches($body, 'and \d+ more')).Count | Should -Be 3
     }
 }

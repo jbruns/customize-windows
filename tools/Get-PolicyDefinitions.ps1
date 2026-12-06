@@ -4,7 +4,7 @@
 
 .DESCRIPTION
     The sources are listed in tools/PolicyDefinitions.psd1. An .msi source needs Windows (msiexec unpacks
-    it; nothing is installed). Cabinet sources unpack with tar on any system.
+    it; nothing is installed). Cabinet sources unpack with the tar that Windows and macOS include.
 #>
 [CmdletBinding()]
 param (

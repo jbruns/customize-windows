@@ -341,9 +341,10 @@ function Select-EdgePolicyRelease {
             Where-Object { ([version]$_.ProductVersion).Major -eq $stable.Major -and [version]$_.ProductVersion -le $stable } |
             Sort-Object { [version]$_.ProductVersion } -Descending) | Select-Object -First 1
     if (-not $templates) { return }
-    $cab = @($templates.Artifacts | Where-Object { $_.Location -like '*.cab' }) | Select-Object -First 1
+    # Only a plain address on a Microsoft host is passed on; it ends up in an issue and in a download.
+    $cab = @($templates.Artifacts | Where-Object { $_.Location -match '^https://[a-z0-9.-]+\.microsoft\.com/[A-Za-z0-9._/-]+\.cab$' }) | Select-Object -First 1
     if (-not $cab) { return }
-    @{ Name = "Microsoft Edge $($stable.Major)"; Type = 'CabOfZip'; Url = $cab.Location; Version = $templates.ProductVersion; Key = "edge-$($stable.Major)" }
+    @{ Name = "Microsoft Edge $($stable.Major)"; Type = 'CabOfZip'; Url = $cab.Location; Version = "$([version]$templates.ProductVersion)" }
 }
 
 function Select-DownloadCenterId {
@@ -365,10 +366,11 @@ function Read-DownloadCenterPage {
     #>
     param([string]$Html, [Parameter(Mandatory = $true)][int]$Id)
 
-    if ("$Html" -notmatch '<title>\s*Download Administrative Templates \(\.admx\) for (Windows 11[^<]*?)\s+from Official Microsoft Download Center') { return }
-    $release = [System.Net.WebUtility]::HtmlDecode($Matches[1])
-    if ("$Html" -notmatch 'https://download\.microsoft\.com/[^"\\<>]*?\.msi') { return }
-    @{ Name = $release; Type = 'Msi'; Url = ($Matches[0] -replace ' ', '%20'); DownloadId = $Id; Key = "windows-$Id" }
+    # The patterns admit only plain characters: both values end up in an issue, and the address in a download.
+    if ("$Html" -notmatch '<title>\s*Download Administrative Templates \(\.admx\) for (Windows 11[A-Za-z0-9 .,()-]*?)\s+from Official Microsoft Download Center') { return }
+    $release = $Matches[1]
+    if ("$Html" -notmatch 'https://download\.microsoft\.com/[A-Za-z0-9 ._()%/-]+?\.msi') { return }
+    @{ Name = $release; Type = 'Msi'; Url = ($Matches[0] -replace ' ', '%20'); DownloadId = $Id }
 }
 
 function Compare-PolicyDefinition {
@@ -402,6 +404,24 @@ function Compare-PolicyDefinition {
     @($new.Values)
 }
 
+function Find-UndefinedOverlayEntry {
+    <#
+    .SYNOPSIS
+        The Overlay entries that -Reference defines and -Difference does not: policies renamed or removed.
+    #>
+    param(
+        [object[]]$Entry = @(),
+        [Parameter(Mandatory = $true)][hashtable]$Reference,
+        [Parameter(Mandatory = $true)][hashtable]$Difference
+    )
+
+    $defines = {
+        param($Definition, $Item)
+        $Definition.ContainsKey((Get-RegistryValueId $Item.Key $Item.ValueName)) -or $Definition.ContainsKey((Get-RegistryValueId $Item.Key '*'))
+    }
+    @($Entry | Where-Object { (& $defines $Reference $_) -and -not (& $defines $Difference $_) })
+}
+
 function Get-PolicyCandidate {
     <#
     .SYNOPSIS
@@ -412,8 +432,8 @@ function Get-PolicyCandidate {
     foreach ($kind in 'Quiet', 'Protection') {
         foreach ($word in $Keyword[$kind]) {
             # Abbreviations must match exactly ("AI" is not in "availability"); other words match where a word starts.
-            $found = $(if ($word -cmatch '^[A-Z]+$') { $Policy.Name -cmatch "(?<![A-Za-z])$word(?![A-Za-z])" }
-                else { $Policy.Name -match "(?<![A-Za-z])$([regex]::Escape($word))" })
+            $found = $(if ($word -cmatch '^[A-Z]+$') { $Policy.Name -cmatch "(?<![A-Za-z-])$word(?![A-Za-z])" }
+                else { $Policy.Name -match "(?<![A-Za-z-])$([regex]::Escape($word))" })
             if ($found) { return $kind }
         }
     }
@@ -431,14 +451,25 @@ function ConvertTo-PolicyDefinitionIssue {
         # Overlay entries (Configuration, Key, ValueName, Action) that the new definitions no longer define.
         [object[]]$LostEntry = @(),
         [Parameter(Mandatory = $true)][hashtable]$Keyword,
-        # GitHub rejects issue bodies above 65536 characters.
-        [int]$MaxOtherPolicies = 150
+        # GitHub rejects issue bodies above 65536 characters, so each of the three lists is cut off here.
+        [int]$MaxPerList = 100
     )
+
+    # Names come from Microsoft's files. Keep them from rendering as markup, mentions or issue links.
+    $plain = {
+        param($Text)
+        ("$Text" -replace '\s+', ' ' -replace '[<>`\[\]|]', '' -replace '([@#])', ('$1' + [char]0x200B)).Trim()
+    }
+    $list = {
+        param($Policies, $Limit)
+        @($Policies | Select-Object -First $Limit | ForEach-Object { & $describe $_ })
+        if (@($Policies).Count -gt $Limit) { "- ...and $(@($Policies).Count - $Limit) more." }
+    }
 
     $describe = {
         param($Policy)
         $scope = switch ($Policy.Class) { 'Machine' { 'Computer' } 'User' { 'User' } default { 'Computer or User' } }
-        '- **{0}** ({1}; `{2}` in `{3}`)' -f ($Policy.Name -replace '\s+', ' '), $scope, $Policy.Policy, $Policy.File
+        '- **{0}** ({1}; `{2}` in `{3}`)' -f (& $plain $Policy.Name), $scope, (& $plain $Policy.Policy), (& $plain $Policy.File)
     }
     $byKind = @{ Quiet = @(); Protection = @(); Other = @() }
     # Edge defines each policy twice (mandatory and recommended); one line per name is enough.
@@ -453,22 +484,18 @@ function ConvertTo-PolicyDefinitionIssue {
     }
 
     $lines = @(
-        "Microsoft has published policy definitions for **$($Release.Name)**. The Overlay is currently checked against $PinnedName."
+        "Microsoft has published policy definitions for **$(& $plain $Release.Name)**. The Overlay is currently checked against $PinnedName."
         ''
         "$($seen.Count) policies set registry values that $PinnedName did not define. The groups below are keyword guesses to prompt a decision, nothing more. This issue was opened by the watch workflow, which never changes the Overlay."
         ''
     )
     foreach ($kind in 'Quiet', 'Protection') {
         $lines += @("## Likely $kind candidates ($($byKind[$kind].Count))", '')
-        if ($byKind[$kind]) { $lines += @($byKind[$kind] | ForEach-Object { & $describe $_ }) } else { $lines += 'None spotted.' }
+        if ($byKind[$kind]) { $lines += @(& $list $byKind[$kind] $MaxPerList) } else { $lines += 'None spotted.' }
         $lines += ''
     }
     $lines += @("## Other new policies ($($byKind.Other.Count))", '')
-    if ($byKind.Other) {
-        $lines += @($byKind.Other | Select-Object -First $MaxOtherPolicies | ForEach-Object { & $describe $_ })
-        if ($byKind.Other.Count -gt $MaxOtherPolicies) { $lines += "- ...and $($byKind.Other.Count - $MaxOtherPolicies) more." }
-    }
-    else { $lines += 'None.' }
+    if ($byKind.Other) { $lines += @(& $list $byKind.Other $MaxPerList) } else { $lines += 'None.' }
     $lines += ''
     if ($LostEntry) {
         $lines += @('## Overlay entries the new definitions no longer define', '', 'These may have been renamed or removed, and need a decision before the new definitions are adopted.', '')
@@ -483,8 +510,8 @@ function ConvertTo-PolicyDefinitionIssue {
         ''
         '   ```powershell'
     )
-    $lines += @($Release.Keys | Where-Object { $_ -ne 'Key' } | Sort-Object | ForEach-Object {
-            $value = $(if ($Release[$_] -is [int]) { $Release[$_] } else { "'$($Release[$_])'" })
+    $lines += @($Release.Keys | Sort-Object | ForEach-Object {
+            $value = $(if ($Release[$_] -is [int]) { $Release[$_] } else { "'$("$($Release[$_])" -replace "'", "''" -replace '[`\r\n]', '')'" })
             "   $_ = $value"
         })
     $lines += @('   ```', '', '3. Refresh `docs/overlay-report.md` from the Validate run, and close this issue.')
@@ -492,4 +519,4 @@ function ConvertTo-PolicyDefinitionIssue {
 }
 
 Export-ModuleMember -Function Read-OverlayFile, Read-PolicyDefinition, Test-OverlayEntry, ConvertTo-OverlayReport,
-    Select-EdgePolicyRelease, Select-DownloadCenterId, Read-DownloadCenterPage, Compare-PolicyDefinition, Get-PolicyCandidate, ConvertTo-PolicyDefinitionIssue
+    Select-EdgePolicyRelease, Select-DownloadCenterId, Read-DownloadCenterPage, Compare-PolicyDefinition, Find-UndefinedOverlayEntry, Get-PolicyCandidate, ConvertTo-PolicyDefinitionIssue
