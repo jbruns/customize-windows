@@ -187,6 +187,30 @@ Software\Policies\Microsoft\Windows\PreviewBuilds
 AllowBuildPreview
 DWORD:0
 
+; --- Windows Update ---
+; Updates stay automatic: nothing here pauses, defers or disables them (docs/adr/0003).
+; What changes is when they may interrupt. The restart deadline and the pinned feature release are in
+; Windows11.txt and Windows10.txt, one of which is applied: the two Windows versions name them differently.
+
+; Turn off auto-restart for updates during active hours: Enabled
+Computer
+Software\Policies\Microsoft\Windows\WindowsUpdate
+SetActiveHours
+DWORD:1
+
+; ...active from 6 AM
+Computer
+Software\Policies\Microsoft\Windows\WindowsUpdate
+ActiveHoursStart
+DWORD:6
+
+; ...until midnight: 18 hours, the most Windows allows. A backstop only: before the deadline the
+; per-Windows file already stops automatic restarts, and after it Windows restarts regardless of active hours.
+Computer
+Software\Policies\Microsoft\Windows\WindowsUpdate
+ActiveHoursEnd
+DWORD:0
+
 ; --- Apps ---
 
 ; Archive infrequently used apps: Disabled

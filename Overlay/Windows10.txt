@@ -1,0 +1,64 @@
+; Overlay: machine policy for Windows 10 only.
+;
+; Customize-Windows.ps1 applies this file on Windows 10 and never on Windows 11.
+; LGPO text, in the same form as Machine.txt.
+
+; --- Windows Update: feature release ---
+; Stay on Windows 10 22H2. Quality and security updates for that release keep arriving.
+; 22H2 is the last Windows 10 release, so this pin never moves; its job is to stop Windows 11 being offered.
+
+; Select the target Feature Update version: Enabled
+Computer
+Software\Policies\Microsoft\Windows\WindowsUpdate
+TargetReleaseVersion
+DWORD:1
+
+; ...product: Windows 10
+Computer
+Software\Policies\Microsoft\Windows\WindowsUpdate
+ProductVersion
+SZ:Windows 10
+
+; ...release: 22H2
+Computer
+Software\Policies\Microsoft\Windows\WindowsUpdate
+TargetReleaseVersionInfo
+SZ:22H2
+
+; --- Windows Update: restart deadline ---
+; An installed update waits for the owner to restart. Windows restarts by itself only once the
+; deadline has passed: 7 days after the update was offered, or 2 days after a restart became
+; pending if that is later. After that it restarts whatever the owner is doing (docs/adr/0003).
+; Windows 10 has one policy for both kinds of update, "Specify deadlines for automatic updates and
+; restarts". Its on/off and no-restart values are not in the Windows 11 templates the Overlay is
+; checked against; they are listed as exceptions in tools/PolicyDefinitions.psd1.
+
+; Specify deadlines for automatic updates and restarts: Enabled
+Computer
+Software\Policies\Microsoft\Windows\WindowsUpdate
+SetComplianceDeadline
+DWORD:1
+
+; ...quality update deadline: 7 days
+Computer
+Software\Policies\Microsoft\Windows\WindowsUpdate
+ConfigureDeadlineForQualityUpdates
+DWORD:7
+
+; ...feature update deadline: 7 days
+Computer
+Software\Policies\Microsoft\Windows\WindowsUpdate
+ConfigureDeadlineForFeatureUpdates
+DWORD:7
+
+; ...grace period: 2 days
+Computer
+Software\Policies\Microsoft\Windows\WindowsUpdate
+ConfigureDeadlineGracePeriod
+DWORD:2
+
+; ...and no automatic restart until the end of the grace period
+Computer
+Software\Policies\Microsoft\Windows\WindowsUpdate
+ConfigureDeadlineNoAutoReboot
+DWORD:1

@@ -26,13 +26,13 @@ Describe 'New-InstallMedia.ps1 -StagingFolder' {
     }
 
     It 'puts <_> where the first-logon flow looks for it' -ForEach @(
-        'FirstLogon.ps1', 'Customize-Windows.ps1', 'Install-SWL.ps1', 'LGPO.exe', 'machine.psd1', 'Overlay/Machine.txt', 'Overlay/User.txt'
+        'FirstLogon.ps1', 'Customize-Windows.ps1', 'Install-SWL.ps1', 'LGPO.exe', 'machine.psd1', 'Overlay/Machine.txt', 'Overlay/User.txt', 'Overlay/Windows11.txt', 'Overlay/Windows10.txt'
     ) {
         Join-Path $script:Payload $_ | Should -Exist
     }
 
     It 'copies the Overlay unchanged' {
-        foreach ($file in 'Machine.txt', 'User.txt') {
+        foreach ($file in 'Machine.txt', 'User.txt', 'Windows11.txt', 'Windows10.txt') {
             (Get-FileHash (Join-Path $script:Payload "Overlay/$file")).Hash |
                 Should -Be (Get-FileHash (Join-Path $script:Root "Overlay/$file")).Hash
         }

@@ -9,3 +9,6 @@ customize-windows/
 LGPO.zip
 LGPO_*/
 LGPO.exe
+
+.agents/skills
+.claude

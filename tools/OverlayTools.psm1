@@ -6,9 +6,12 @@ Set-StrictMode -Version 2
 function Read-OverlayFile {
     <#
     .SYNOPSIS
-        Returns the entries of an LGPO text file: Configuration, Key, ValueName and Action.
+        Returns the entries of an LGPO text file: Configuration, Key, ValueName and Action, plus the
+        name of the file they came from.
     #>
     param([Parameter(Mandatory = $true)][string]$Path)
+
+    $file = [System.IO.Path]::GetFileName($Path)
 
     $lines = @(Get-Content -LiteralPath $Path | Where-Object { $_.Trim() -and -not $_.StartsWith(';') })
     if ($lines.Count % 4 -ne 0) {
@@ -20,6 +23,7 @@ function Read-OverlayFile {
             Key           = $lines[$i + 1]
             ValueName     = $lines[$i + 2]
             Action        = $lines[$i + 3]
+            File          = $file
         }
     }
 }
@@ -210,6 +214,7 @@ function Test-OverlayEntry {
     foreach ($item in $Entry) {
         $result = [ordered]@{
             Configuration = $item.Configuration; Key = $item.Key; ValueName = $item.ValueName; Action = $item.Action
+            File = $(if ($item.PSObject.Properties['File']) { $item.File })
             Known = $false; Problem = $null; PolicyName = $null; Setting = $null; Note = $null
         }
         $type, $data = $item.Action -split ':', 2
@@ -294,7 +299,9 @@ function ConvertTo-OverlayReport {
     #>
     param(
         [Parameter(Mandatory = $true)][object[]]$Result,
-        [string]$DefinitionDescription
+        [string]$DefinitionDescription,
+        # A heading per Overlay file name, for entries that apply to one Windows version only.
+        [hashtable]$FileHeading = @{}
     )
 
     $escape = { param($Text) ("$Text" -replace '\|', '\|') }
@@ -305,11 +312,16 @@ function ConvertTo-OverlayReport {
         ''
     )
     if ($DefinitionDescription) { $lines += @("Policy names come from $DefinitionDescription.", '') }
-    foreach ($configuration in 'Computer', 'User') {
-        $group = @($Result | Where-Object { $_.Configuration -eq $configuration })
-        if (-not $group) { continue }
-        $lines += @("## $configuration policy", '', '| Policy | Setting | Registry value |', '| --- | --- | --- |')
-        foreach ($row in $group) {
+    # Sections in the order first met: Computer, User, then one per Windows version.
+    $sections = [ordered]@{}
+    foreach ($row in $Result) {
+        $heading = $(if ($row.File -and $FileHeading.ContainsKey($row.File)) { $FileHeading[$row.File] } else { "$($row.Configuration) policy" })
+        if (-not $sections.Contains($heading)) { $sections[$heading] = @() }
+        $sections[$heading] += $row
+    }
+    foreach ($heading in $sections.Keys) {
+        $lines += @("## $heading", '', '| Policy | Setting | Registry value |', '| --- | --- | --- |')
+        foreach ($row in $sections[$heading]) {
             $name = $(if ($row.Known) { $row.PolicyName } else { "**UNKNOWN**: $($row.Problem)" })
             if ($row.Note) { $name = "$name ($($row.Note.TrimEnd('.')))" }
             $registry = '`{0}!{1}` = `{2}`' -f $row.Key, $row.ValueName, $row.Action
@@ -518,5 +530,19 @@ function ConvertTo-PolicyDefinitionIssue {
     $lines -join "`n"
 }
 
-Export-ModuleMember -Function Read-OverlayFile, Read-PolicyDefinition, Test-OverlayEntry, ConvertTo-OverlayReport,
+function Read-Overlay {
+    <#
+    .SYNOPSIS
+        Every entry of every Overlay file in a folder: Machine.txt, User.txt, the per-Windows files, then any others by name.
+    #>
+    param([Parameter(Mandatory = $true)][string]$Path)
+
+    $names = [string[]]@(Get-ChildItem -LiteralPath $Path -Filter '*.txt' -File | ForEach-Object { $_.Name })
+    $first = @('Machine.txt', 'User.txt', 'Windows11.txt', 'Windows10.txt' | Where-Object { $names -contains $_ })
+    $rest = [string[]]@($names | Where-Object { $first -notcontains $_ })
+    [array]::Sort($rest, [System.StringComparer]::Ordinal)
+    foreach ($name in @($first) + @($rest)) { Read-OverlayFile -Path (Join-Path $Path $name) }
+}
+
+Export-ModuleMember -Function Read-Overlay, Read-OverlayFile, Read-PolicyDefinition, Test-OverlayEntry, ConvertTo-OverlayReport,
     Select-EdgePolicyRelease, Select-DownloadCenterId, Read-DownloadCenterPage, Compare-PolicyDefinition, Find-UndefinedOverlayEntry, Get-PolicyCandidate, ConvertTo-PolicyDefinitionIssue

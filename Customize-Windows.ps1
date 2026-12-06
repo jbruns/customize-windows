@@ -9,7 +9,7 @@ param (
     # If not specified, this script will attempt to download LGPO.zip from Microsoft.
     $LGPOExe,
 
-    # Directory holding the Overlay as LGPO text files (Machine.txt and User.txt).
+    # Directory holding the Overlay as LGPO text files (Machine.txt, User.txt, and one file per Windows version).
     $OverlayPath = (Join-Path $PSScriptRoot "Overlay"),
 
     # Array of Windows Optional Features to enable.
@@ -85,8 +85,17 @@ param (
 # Location from where LGPO will be retrieved, if necessary.
 $LGPODownloadLocation = "https://download.microsoft.com/download/8/5/C/85C25433-A1B0-4FFA-9429-7E023E7DA8D8/LGPO.zip"
 
-$OverlayFiles = @("Machine.txt", "User.txt") | ForEach-Object { Join-Path $OverlayPath $_ }
-foreach ($OverlayFile in $OverlayFiles) {
+# The Overlay file that holds what differs between Windows 11 and Windows 10, such as the pinned feature
+# release. Applying the wrong one would offer the machine the other Windows. Windows 11 starts at build 22000.
+function Get-OsOverlayFileName {
+    param([int]$BuildNumber)
+    # An unknown build must not fall through to either file.
+    If ($BuildNumber -lt 10240) { throw "Cannot tell which Windows this is from build number '$BuildNumber'." }
+    If ($BuildNumber -ge 22000) { "Windows11.txt" } Else { "Windows10.txt" }
+}
+
+# All of them must be there, though only three are applied.
+foreach ($OverlayFile in (@("Machine.txt", "User.txt", "Windows11.txt", "Windows10.txt") | ForEach-Object { Join-Path $OverlayPath $_ })) {
     If (-Not(Test-Path $OverlayFile)) {
         Write-Error "Cannot find Overlay file at $OverlayFile. The directory can be overridden using the -OverlayPath parameter." -ErrorAction Stop
     }
@@ -106,6 +115,8 @@ $Identity = [Security.Principal.WindowsIdentity]::GetCurrent()
 If (-Not((New-Object Security.Principal.WindowsPrincipal $Identity).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator))) {
     Write-Error "This script must be run from an elevated PowerShell window." -ErrorAction Stop
 }
+
+$OverlayFiles = @("Machine.txt", "User.txt", (Get-OsOverlayFileName -BuildNumber $ComputerInfo.OsBuildNumber)) | ForEach-Object { Join-Path $OverlayPath $_ }
 
 # The Overlay's app removal policy exists from Windows 11 24H2 (build 26100). Older Windows removes apps here instead.
 $HasAppRemovalPolicy = [int]$ComputerInfo.OsBuildNumber -ge 26100

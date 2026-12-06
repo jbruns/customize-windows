@@ -44,6 +44,20 @@
     Exceptions  = @(
         @{
             Configuration = 'Computer'
+            Key    = 'Software\Policies\Microsoft\Windows\WindowsUpdate'
+            ValueName = 'SetComplianceDeadline'
+            Name   = 'Specify deadlines for automatic updates and restarts (Windows 10)'
+            Reason = 'the Windows 10 form of the deadline policy, which the Windows 11 templates split in two.'
+        }
+        @{
+            Configuration = 'Computer'
+            Key    = 'Software\Policies\Microsoft\Windows\WindowsUpdate'
+            ValueName = 'ConfigureDeadlineNoAutoReboot'
+            Name   = 'Specify deadlines for automatic updates and restarts (Windows 10): no automatic restart until the end of the grace period'
+            Reason = 'the Windows 10 form of the deadline policy, which the Windows 11 templates split in two.'
+        }
+        @{
+            Configuration = 'Computer'
             Key    = 'Software\Microsoft\Windows\CurrentVersion\Policies\System'
             ValueName = 'InactivityTimeoutSecs'
             Name   = 'Interactive logon: Machine inactivity limit (seconds)'

@@ -5,6 +5,8 @@ BeforeDiscovery {
     $script:OverlayCases = @(
         @{ File = 'Machine.txt'; Configuration = 'Computer' }
         @{ File = 'User.txt'; Configuration = 'User' }
+        @{ File = 'Windows11.txt'; Configuration = 'Computer' }
+        @{ File = 'Windows10.txt'; Configuration = 'Computer' }
     )
 }
 
@@ -101,5 +103,94 @@ Describe 'App removal policy' {
         $windows10Only = 'Microsoft.Office.OneNote', 'Microsoft.Messaging', 'Microsoft.SkypeApp'
         $removedNames = $script:Removed | ForEach-Object { ($_ -split '_')[0] }
         $script:ScriptApps | Where-Object { $_ -notin $windows10Only -and $_ -notin $removedNames } | Should -BeNullOrEmpty
+    }
+}
+
+Describe 'The pinned feature release' {
+    BeforeAll {
+        $script:PinNames = 'TargetReleaseVersion', 'ProductVersion', 'TargetReleaseVersionInfo'
+        $script:ValueOf = {
+            param($File, $Name)
+            (@(Read-OverlayFile -Path (Join-Path $script:OverlayDirectory $File)) | Where-Object { $_.Value -eq $Name }).Action
+        }
+        # The function is lifted out of the script so the script itself (which changes the machine) is not run.
+        $ast = [System.Management.Automation.Language.Parser]::ParseFile((Join-Path (Split-Path $PSScriptRoot -Parent) 'Customize-Windows.ps1'), [ref]$null, [ref]$null)
+        $function = $ast.Find({ $args[0] -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $args[0].Name -eq 'Get-OsOverlayFileName' }, $true)
+        . ([scriptblock]::Create($function.Extent.Text))
+    }
+
+    It 'pins <File> to <Product>, release <Release>' -ForEach @(
+        @{ File = 'Windows11.txt'; Product = 'Windows 11'; Release = '2\dH2' }
+        @{ File = 'Windows10.txt'; Product = 'Windows 10'; Release = '22H2' }
+    ) {
+        & $script:ValueOf $File 'TargetReleaseVersion' | Should -Be 'DWORD:1'
+        & $script:ValueOf $File 'ProductVersion' | Should -Be "SZ:$Product"
+        & $script:ValueOf $File 'TargetReleaseVersionInfo' | Should -Match "^SZ:$Release`$"
+    }
+
+    It 'is not set in a file that both Windows versions get' {
+        foreach ($file in 'Machine.txt', 'User.txt') {
+            @(Read-OverlayFile -Path (Join-Path $script:OverlayDirectory $file)) | Where-Object { $_.Value -in $script:PinNames } | Should -BeNullOrEmpty
+        }
+    }
+
+    It 'gives build <Build> the <Expected> file' -ForEach @(
+        @{ Build = 19045; Expected = 'Windows10.txt' }
+        @{ Build = 21999; Expected = 'Windows10.txt' }
+        @{ Build = 22000; Expected = 'Windows11.txt' }
+        @{ Build = 26100; Expected = 'Windows11.txt' }
+        @{ Build = 26300; Expected = 'Windows11.txt' }
+    ) {
+        Get-OsOverlayFileName -BuildNumber $Build | Should -Be $Expected
+    }
+
+    It 'refuses a build number it cannot place' -ForEach @(0, 9600) {
+        { Get-OsOverlayFileName -BuildNumber $_ } | Should -Throw '*build number*'
+    }
+
+    It 'applies exactly one of the two files' {
+        $script = Get-Content -LiteralPath (Join-Path (Split-Path $PSScriptRoot -Parent) 'Customize-Windows.ps1') -Raw
+        $script | Should -Match '\$OverlayFiles = @\("Machine\.txt", "User\.txt", \(Get-OsOverlayFileName -BuildNumber \$ComputerInfo\.OsBuildNumber\)\)'
+        ([regex]::Matches($script, '\$OverlayFiles\s*\+?=')).Count | Should -Be 1
+    }
+}
+
+Describe 'The restart deadline' {
+    BeforeAll {
+        $script:NamesIn = { param($File) @(Read-OverlayFile -Path (Join-Path $script:OverlayDirectory $File)).Value }
+    }
+
+    It 'uses the Windows 11 names on Windows 11 and tells Windows to wait for the owner' {
+        $names = & $script:NamesIn 'Windows11.txt'
+        foreach ($name in 'SetComplianceDeadlineForQU', 'ConfigureDeadlineNoAutoRebootForQualityUpdates', 'SetComplianceDeadlineForFU', 'ConfigureDeadlineNoAutoRebootForFeatureUpdates') {
+            $names | Should -Contain $name
+        }
+        $names | Should -Not -Contain 'SetComplianceDeadline'
+    }
+
+    It 'uses the Windows 10 names on Windows 10 and tells Windows to wait for the owner' {
+        $names = & $script:NamesIn 'Windows10.txt'
+        foreach ($name in 'SetComplianceDeadline', 'ConfigureDeadlineNoAutoReboot', 'ConfigureDeadlineForQualityUpdates', 'ConfigureDeadlineGracePeriod') {
+            $names | Should -Contain $name
+        }
+        $names | Should -Not -Contain 'SetComplianceDeadlineForQU'
+    }
+
+    It 'sets no deadline without also telling Windows to wait' {
+        foreach ($file in 'Machine.txt', 'User.txt') {
+            (& $script:NamesIn $file) | Where-Object { $_ -like '*Deadline*' } | Should -BeNullOrEmpty
+        }
+    }
+}
+
+Describe 'Windows Update' {
+    It 'never pauses, defers or turns off updates' {
+        $forbidden = 'NoAutoUpdate', 'AUOptions', 'DeferQualityUpdates', 'DeferQualityUpdatesPeriodInDays', 'PauseQualityUpdatesStartTime',
+            'DeferFeatureUpdates', 'DeferFeatureUpdatesPeriodInDays', 'PauseFeatureUpdatesStartTime', 'DoNotConnectToWindowsUpdateInternetLocations',
+            'DisableWindowsUpdateAccess', 'SetDisablePauseUXAccess', 'SetDisableUXWUAccess', 'NoAutoRebootWithLoggedOnUsers',
+            'UseWUServer', 'WUServer', 'WUStatusServer', 'PauseDeferrals', 'DeferUpgrade', 'ManagePreviewBuildsPolicyValue', 'BranchReadinessLevel'
+        foreach ($file in 'Machine.txt', 'User.txt', 'Windows11.txt', 'Windows10.txt') {
+            @(Read-OverlayFile -Path (Join-Path $script:OverlayDirectory $file)) | Where-Object { $_.Value -in $forbidden } | Should -BeNullOrEmpty
+        }
     }
 }
