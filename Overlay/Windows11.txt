@@ -4,8 +4,9 @@
 ; LGPO text, in the same form as Machine.txt.
 
 ; --- Windows Update: feature release ---
-; Stay on Windows 11 26H2 until the owner changes the release below. Quality and security
-; updates for that release keep arriving. Move the pin before the release leaves servicing.
+; Stay on Windows 11 26H2. Quality and security updates for that release keep arriving.
+; Change the release below to move to the next one; do so before this one leaves servicing.
+; A machine installed from older media is brought up to this release.
 
 ; Select the target Feature Update version: Enabled
 Computer
@@ -24,3 +25,56 @@ Computer
 Software\Policies\Microsoft\Windows\WindowsUpdate
 TargetReleaseVersionInfo
 SZ:26H2
+
+; --- Windows Update: restart deadline ---
+; An installed update waits for the owner to restart. Windows restarts by itself only once the
+; deadline has passed: 7 days after the update was offered, or 2 days after a restart became
+; pending if that is later. After that it restarts whatever the owner is doing (docs/adr/0003).
+
+; Specify deadline for automatic updates and restarts for quality update: Enabled
+Computer
+Software\Policies\Microsoft\Windows\WindowsUpdate
+SetComplianceDeadlineForQU
+DWORD:1
+
+; ...deadline: 7 days
+Computer
+Software\Policies\Microsoft\Windows\WindowsUpdate
+ConfigureDeadlineForQualityUpdates
+DWORD:7
+
+; ...grace period: 2 days
+Computer
+Software\Policies\Microsoft\Windows\WindowsUpdate
+ConfigureDeadlineGracePeriod
+DWORD:2
+
+; ...and no automatic restart until the end of the grace period
+Computer
+Software\Policies\Microsoft\Windows\WindowsUpdate
+ConfigureDeadlineNoAutoRebootForQualityUpdates
+DWORD:1
+
+; Specify deadline for automatic updates and restarts for feature update: Enabled
+Computer
+Software\Policies\Microsoft\Windows\WindowsUpdate
+SetComplianceDeadlineForFU
+DWORD:1
+
+; ...deadline: 7 days (a feature update is offered only when the pin moves)
+Computer
+Software\Policies\Microsoft\Windows\WindowsUpdate
+ConfigureDeadlineForFeatureUpdates
+DWORD:7
+
+; ...grace period: 2 days
+Computer
+Software\Policies\Microsoft\Windows\WindowsUpdate
+ConfigureDeadlineGracePeriodForFeatureUpdates
+DWORD:2
+
+; ...and no automatic restart until the end of the grace period
+Computer
+Software\Policies\Microsoft\Windows\WindowsUpdate
+ConfigureDeadlineNoAutoRebootForFeatureUpdates
+DWORD:1

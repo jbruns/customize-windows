@@ -533,15 +533,14 @@ function ConvertTo-PolicyDefinitionIssue {
 function Read-Overlay {
     <#
     .SYNOPSIS
-        Every entry of every Overlay file in a folder: Machine.txt and User.txt first, then the per-Windows files.
+        Every entry of every Overlay file in a folder: Machine.txt, User.txt, the per-Windows files, then any others by name.
     #>
     param([Parameter(Mandatory = $true)][string]$Path)
 
     $names = [string[]]@(Get-ChildItem -LiteralPath $Path -Filter '*.txt' -File | ForEach-Object { $_.Name })
-    $first = @('Machine.txt', 'User.txt' | Where-Object { $names -contains $_ })
+    $first = @('Machine.txt', 'User.txt', 'Windows11.txt', 'Windows10.txt' | Where-Object { $names -contains $_ })
     $rest = [string[]]@($names | Where-Object { $first -notcontains $_ })
     [array]::Sort($rest, [System.StringComparer]::Ordinal)
-    [array]::Reverse($rest)
     foreach ($name in @($first) + @($rest)) { Read-OverlayFile -Path (Join-Path $Path $name) }
 }
 

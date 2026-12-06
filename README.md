@@ -20,7 +20,7 @@ It is one person's configuration, published as it is. The choices are hard-coded
 - **Quiet**: no account prompt in Windows Setup, no ads, tips or suggestions, no Copilot or Recall, a silent Edge, required diagnostic data only, no restart or feature upgrade you did not choose, and the preinstalled apps nobody asked for removed. Xbox and Game Bar are left alone.
 - **Protection**: the few security settings worth having at home that Windows leaves off, such as attack surface reduction rules and a lock after 15 minutes idle. Microsoft's Security Baseline is not applied; see [ADR 0001](docs/adr/0001-drop-the-security-baseline.md).
 
-Both live in the **Overlay**, two text files of policy settings in [`Overlay/`](Overlay). [`docs/overlay-report.md`](docs/overlay-report.md) lists every setting by its Group Policy name. [`GLOSSARY.md`](GLOSSARY.md) defines the terms.
+Both live in the **Overlay**, a few text files of policy settings in [`Overlay/`](Overlay). [`docs/overlay-report.md`](docs/overlay-report.md) lists every setting by its Group Policy name. [`GLOSSARY.md`](GLOSSARY.md) defines the terms.
 
 ## Install
 
@@ -96,7 +96,12 @@ Edit the files in `Overlay/`: `Machine.txt` and `User.txt` go on every machine, 
 
 ### Windows Update and the feature release
 
-Updates stay automatic. An installed update waits for you to restart; Windows restarts by itself only if you have not done so 7 days after the update was offered plus a 2-day grace period. The feature release is pinned, so the next one arrives only when you move the pin: change the release (for example `26H2`) in `Overlay/Windows11.txt`, and apply it with `Customize-Windows.ps1` or a reinstall. Move it before the pinned release leaves servicing, or security updates stop. See [ADR 0003](docs/adr/0003-control-when-updates-interrupt-not-whether-they-install.md).
+Updates stay automatic. An installed update waits for you to restart; Windows restarts by itself only once the deadline has passed: 7 days after the update was offered, or 2 days after it finished installing if that is later. After that it restarts whatever you are doing. See [ADR 0003](docs/adr/0003-control-when-updates-interrupt-not-whether-they-install.md).
+
+The feature release is pinned, so the next one arrives only when you move the pin:
+
+- **Windows 11:** change the release (for example `26H2`) in `Overlay/Windows11.txt` and run `Customize-Windows.ps1` again from an elevated PowerShell window. Do it before the pinned release leaves servicing; a release out of servicing gets no security updates. A machine installed from older media is brought up to the pinned release.
+- **Windows 10:** 22H2 is the last release, so the pin in `Overlay/Windows10.txt` never moves. It is there so the machine is not offered Windows 11. Windows 10 gets security updates only through Microsoft's Extended Security Updates programme.
 
 Tests and lint run locally with PowerShell 7, Pester and PSScriptAnalyzer:
 

@@ -89,6 +89,8 @@ $LGPODownloadLocation = "https://download.microsoft.com/download/8/5/C/85C25433-
 # release. Applying the wrong one would offer the machine the other Windows. Windows 11 starts at build 22000.
 function Get-OsOverlayFileName {
     param([int]$BuildNumber)
+    # An unknown build must not fall through to either file.
+    If ($BuildNumber -lt 10240) { throw "Cannot tell which Windows this is from build number '$BuildNumber'." }
     If ($BuildNumber -ge 22000) { "Windows11.txt" } Else { "Windows10.txt" }
 }
 

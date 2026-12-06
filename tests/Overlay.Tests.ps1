@@ -119,13 +119,13 @@ Describe 'The pinned feature release' {
         . ([scriptblock]::Create($function.Extent.Text))
     }
 
-    It 'pins <File> to <Product> and nothing else' -ForEach @(
-        @{ File = 'Windows11.txt'; Product = 'Windows 11' }
-        @{ File = 'Windows10.txt'; Product = 'Windows 10' }
+    It 'pins <File> to <Product>, release <Release>' -ForEach @(
+        @{ File = 'Windows11.txt'; Product = 'Windows 11'; Release = '2\dH2' }
+        @{ File = 'Windows10.txt'; Product = 'Windows 10'; Release = '22H2' }
     ) {
         & $script:ValueOf $File 'TargetReleaseVersion' | Should -Be 'DWORD:1'
         & $script:ValueOf $File 'ProductVersion' | Should -Be "SZ:$Product"
-        & $script:ValueOf $File 'TargetReleaseVersionInfo' | Should -Match '^SZ:\d\dH[12]$'
+        & $script:ValueOf $File 'TargetReleaseVersionInfo' | Should -Match "^SZ:$Release`$"
     }
 
     It 'is not set in a file that both Windows versions get' {
@@ -144,10 +144,42 @@ Describe 'The pinned feature release' {
         Get-OsOverlayFileName -BuildNumber $Build | Should -Be $Expected
     }
 
+    It 'refuses a build number it cannot place' -ForEach @(0, 9600) {
+        { Get-OsOverlayFileName -BuildNumber $_ } | Should -Throw '*build number*'
+    }
+
     It 'applies exactly one of the two files' {
         $script = Get-Content -LiteralPath (Join-Path (Split-Path $PSScriptRoot -Parent) 'Customize-Windows.ps1') -Raw
         $script | Should -Match '\$OverlayFiles = @\("Machine\.txt", "User\.txt", \(Get-OsOverlayFileName -BuildNumber \$ComputerInfo\.OsBuildNumber\)\)'
-        ([regex]::Matches($script, '\$OverlayFiles\s*=')).Count | Should -Be 1
+        ([regex]::Matches($script, '\$OverlayFiles\s*\+?=')).Count | Should -Be 1
+    }
+}
+
+Describe 'The restart deadline' {
+    BeforeAll {
+        $script:NamesIn = { param($File) @(Read-OverlayFile -Path (Join-Path $script:OverlayDirectory $File)).Value }
+    }
+
+    It 'uses the Windows 11 names on Windows 11 and tells Windows to wait for the owner' {
+        $names = & $script:NamesIn 'Windows11.txt'
+        foreach ($name in 'SetComplianceDeadlineForQU', 'ConfigureDeadlineNoAutoRebootForQualityUpdates', 'SetComplianceDeadlineForFU', 'ConfigureDeadlineNoAutoRebootForFeatureUpdates') {
+            $names | Should -Contain $name
+        }
+        $names | Should -Not -Contain 'SetComplianceDeadline'
+    }
+
+    It 'uses the Windows 10 names on Windows 10 and tells Windows to wait for the owner' {
+        $names = & $script:NamesIn 'Windows10.txt'
+        foreach ($name in 'SetComplianceDeadline', 'ConfigureDeadlineNoAutoReboot', 'ConfigureDeadlineForQualityUpdates', 'ConfigureDeadlineGracePeriod') {
+            $names | Should -Contain $name
+        }
+        $names | Should -Not -Contain 'SetComplianceDeadlineForQU'
+    }
+
+    It 'sets no deadline without also telling Windows to wait' {
+        foreach ($file in 'Machine.txt', 'User.txt') {
+            (& $script:NamesIn $file) | Where-Object { $_ -like '*Deadline*' } | Should -BeNullOrEmpty
+        }
     }
 }
 
@@ -155,7 +187,8 @@ Describe 'Windows Update' {
     It 'never pauses, defers or turns off updates' {
         $forbidden = 'NoAutoUpdate', 'AUOptions', 'DeferQualityUpdates', 'DeferQualityUpdatesPeriodInDays', 'PauseQualityUpdatesStartTime',
             'DeferFeatureUpdates', 'DeferFeatureUpdatesPeriodInDays', 'PauseFeatureUpdatesStartTime', 'DoNotConnectToWindowsUpdateInternetLocations',
-            'DisableWindowsUpdateAccess', 'SetDisablePauseUXAccess', 'NoAutoRebootWithLoggedOnUsers'
+            'DisableWindowsUpdateAccess', 'SetDisablePauseUXAccess', 'SetDisableUXWUAccess', 'NoAutoRebootWithLoggedOnUsers',
+            'UseWUServer', 'WUServer', 'WUStatusServer', 'PauseDeferrals', 'DeferUpgrade', 'ManagePreviewBuildsPolicyValue', 'BranchReadinessLevel'
         foreach ($file in 'Machine.txt', 'User.txt', 'Windows11.txt', 'Windows10.txt') {
             @(Read-OverlayFile -Path (Join-Path $script:OverlayDirectory $file)) | Where-Object { $_.Value -in $forbidden } | Should -BeNullOrEmpty
         }

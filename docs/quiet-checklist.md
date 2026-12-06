@@ -25,7 +25,7 @@ Lines marked (11) apply to Windows 11 only.
 - [ ] OneDrive is not installed.
 - [ ] Settings > Windows Update says some settings are managed by the organisation, and "View configured update policies" lists the target feature version, the deadlines and the active hours.
 - [ ] Windows Update still checks for, downloads and installs updates by itself, and offers no newer feature release.
-- [ ] After an update that needs a restart, Windows asks and waits; it does not restart during the first week.
+- [ ] After an update that needs a restart, Windows asks and waits; it does not restart by itself before the deadline (about a week).
 
 ## Apps
 

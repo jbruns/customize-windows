@@ -41,6 +41,19 @@ Describe 'Read-OverlayFile' {
     }
 }
 
+Describe 'Read-Overlay' {
+    It 'reads every Overlay file, the shared ones first, and says which file each entry is from' {
+        $folder = Join-Path $TestDrive 'ordered'
+        New-Item -ItemType Directory -Path $folder -Force | Out-Null
+        foreach ($name in 'Windows10.txt', 'Extra.txt', 'User.txt', 'Windows11.txt', 'Machine.txt') {
+            Set-Content -LiteralPath (Join-Path $folder $name) -Value @('Computer', 'Software\Policies\Sample', $name, 'DWORD:1')
+        }
+        $entries = @(Read-Overlay -Path $folder)
+        $entries.File | Should -Be @('Machine.txt', 'User.txt', 'Windows11.txt', 'Windows10.txt', 'Extra.txt')
+        $entries[2].ValueName | Should -Be 'Windows11.txt'
+    }
+}
+
 Describe 'Test-OverlayEntry' {
     It 'names the policy and state of a known value' {
         $result = Test-Entry -ValueName 'QuietThing' -Action 'DWORD:1'
@@ -150,6 +163,14 @@ Describe 'ConvertTo-OverlayReport' {
         $report = ConvertTo-OverlayReport -Result $results
         $report | Should -Match '\| Turn off the thing \| Enabled \| `Software\\Policies\\Sample!QuietThing` = `DWORD:1` \|'
         $report | Should -Match 'UNKNOWN'
+    }
+
+    It 'puts entries from a per-Windows file under their own heading' {
+        $entry = [pscustomobject]@{ Configuration = 'Computer'; Key = 'Software\Policies\Sample'; ValueName = 'QuietThing'; Action = 'DWORD:1'; File = 'Windows10.txt' }
+        $shared = [pscustomobject]@{ Configuration = 'Computer'; Key = 'Software\Policies\Sample'; ValueName = 'QuietThing'; Action = 'DWORD:0'; File = 'Machine.txt' }
+        $results = @(Test-OverlayEntry -Entry $shared, $entry -Definition $script:Index)
+        $report = ConvertTo-OverlayReport -Result $results -FileHeading @{ 'Windows10.txt' = 'Computer policy, Windows 10 only' }
+        $report | Should -Match '(?s)## Computer policy\n.*DWORD:0.*## Computer policy, Windows 10 only\n.*DWORD:1'
         $report | Should -Not -Match "`r"
     }
 }
