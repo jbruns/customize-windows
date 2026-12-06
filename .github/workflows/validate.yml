@@ -1,0 +1,77 @@
+name: Validate
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: validate-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  validate:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Scripts parse on Windows PowerShell 5.1
+        shell: powershell
+        run: |
+          $failed = $false
+          Get-ChildItem -Recurse -Include *.ps1, *.psm1, *.psd1 -File | ForEach-Object {
+            $errors = $null
+            [void][System.Management.Automation.Language.Parser]::ParseFile($_.FullName, [ref]$null, [ref]$errors)
+            foreach ($e in $errors) { Write-Host "::error file=$($_.FullName),line=$($e.Extent.StartLineNumber)::$($e.Message)"; $failed = $true }
+          }
+          if ($failed) { exit 1 }
+
+      - name: Lint
+        shell: pwsh
+        run: |
+          $findings = @(Invoke-ScriptAnalyzer -Path . -Recurse -Settings ./PSScriptAnalyzerSettings.psd1)
+          $findings | Format-Table ScriptName, Line, RuleName, Message -AutoSize -Wrap
+          if ($findings) { exit 1 }
+
+      - name: Tests
+        shell: pwsh
+        run: |
+          $result = Invoke-Pester -Path tests -PassThru
+          if ($result.Result -ne 'Passed') { exit 1 }
+
+      - name: Download Microsoft's policy definitions
+        shell: pwsh
+        run: ./tools/Get-PolicyDefinitions.ps1 -Destination "$env:RUNNER_TEMP/PolicyDefinitions"
+
+      # Read-only for the Overlay: this step only checks it and writes the report.
+      - name: Check the Overlay against the policy definitions
+        shell: powershell
+        run: |
+          New-Item -ItemType Directory -Path "$env:RUNNER_TEMP/report" -Force | Out-Null
+          ./tools/Test-Overlay.ps1 -PolicyDefinitionsPath "$env:RUNNER_TEMP/PolicyDefinitions" -ReportPath "$env:RUNNER_TEMP/report/overlay-report.md"
+
+      - name: Publish the Overlay report
+        if: always()
+        shell: pwsh
+        run: |
+          $report = "$env:RUNNER_TEMP/report/overlay-report.md"
+          if (Test-Path $report) { Get-Content $report | Add-Content $env:GITHUB_STEP_SUMMARY }
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: overlay-report
+          path: ${{ runner.temp }}/report/overlay-report.md
+          if-no-files-found: ignore
+
+      - name: The committed report matches the Overlay
+        shell: pwsh
+        run: |
+          $fresh = (Get-Content "$env:RUNNER_TEMP/report/overlay-report.md" -Raw) -replace "`r`n", "`n"
+          $committed = (Get-Content docs/overlay-report.md -Raw) -replace "`r`n", "`n"
+          if ($fresh -ne $committed) {
+            Write-Host "::error file=docs/overlay-report.md::docs/overlay-report.md is out of date. Replace it with the overlay-report artifact from this run."
+            exit 1
+          }

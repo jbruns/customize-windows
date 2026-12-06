@@ -66,6 +66,8 @@ HideRecommendedPersonalizedSites
 DWORD:1
 
 ; Turn off account-based insights, recent, favorite, and recommended files in File Explorer: Enabled
+; (The 26H2 templates rename this policy "Show files based on your account and cloud provider activity"
+; but still write 1 to this Disable... value. To be confirmed on the test install.)
 Computer
 Software\Policies\Microsoft\Windows\Explorer
 DisableGraphRecentItems
@@ -91,7 +93,7 @@ Software\Policies\Microsoft\Windows\Windows Search
 EnableDynamicContentInWSB
 DWORD:0
 
-; Allow Cloud Search: Disabled
+; Allow Cloud Search: Enabled, with the option "Disable Cloud Search"
 Computer
 Software\Policies\Microsoft\Windows\Windows Search
 AllowCloudSearch
@@ -195,6 +197,7 @@ DWORD:0
 
 ; --- Settings sync ---
 ; All syncing is off, and no category can be turned back on by the user.
+; Each UserOverride value is 1: the "Allow users to turn syncing on" box is cleared. 0 would tick it.
 
 ; Do not sync: Enabled
 Computer
@@ -206,7 +209,7 @@ DWORD:2
 Computer
 Software\Policies\Microsoft\Windows\SettingSync
 DisableSettingSyncUserOverride
-DWORD:0
+DWORD:1
 
 ; Do not sync accessibility settings: Enabled
 Computer
@@ -218,7 +221,7 @@ DWORD:2
 Computer
 Software\Policies\Microsoft\Windows\SettingSync
 DisableAccessibilitySettingSyncUserOverride
-DWORD:0
+DWORD:1
 
 ; Do not sync app settings: Enabled
 Computer
@@ -230,7 +233,7 @@ DWORD:2
 Computer
 Software\Policies\Microsoft\Windows\SettingSync
 DisableApplicationSettingSyncUserOverride
-DWORD:0
+DWORD:1
 
 ; Do not sync Apps: Enabled
 Computer
@@ -242,7 +245,7 @@ DWORD:2
 Computer
 Software\Policies\Microsoft\Windows\SettingSync
 DisableAppSyncSettingSyncUserOverride
-DWORD:0
+DWORD:1
 
 ; Do not sync browser settings: Enabled
 Computer
@@ -254,7 +257,7 @@ DWORD:2
 Computer
 Software\Policies\Microsoft\Windows\SettingSync
 DisableWebBrowserSettingSyncUserOverride
-DWORD:0
+DWORD:1
 
 ; Do not sync desktop personalization: Enabled
 Computer
@@ -266,7 +269,7 @@ DWORD:2
 Computer
 Software\Policies\Microsoft\Windows\SettingSync
 DisableDesktopThemeSettingSyncUserOverride
-DWORD:0
+DWORD:1
 
 ; Do not sync language preferences settings: Enabled
 Computer
@@ -278,7 +281,7 @@ DWORD:2
 Computer
 Software\Policies\Microsoft\Windows\SettingSync
 DisableLanguageSettingSyncUserOverride
-DWORD:0
+DWORD:1
 
 ; Do not sync other Windows settings: Enabled
 Computer
@@ -290,7 +293,7 @@ DWORD:2
 Computer
 Software\Policies\Microsoft\Windows\SettingSync
 DisableWindowsSettingSyncUserOverride
-DWORD:0
+DWORD:1
 
 ; Do not sync passwords: Enabled
 Computer
@@ -302,7 +305,7 @@ DWORD:2
 Computer
 Software\Policies\Microsoft\Windows\SettingSync
 DisableCredentialsSettingSyncUserOverride
-DWORD:0
+DWORD:1
 
 ; Do not sync personalize: Enabled
 Computer
@@ -314,7 +317,7 @@ DWORD:2
 Computer
 Software\Policies\Microsoft\Windows\SettingSync
 DisablePersonalizationSettingSyncUserOverride
-DWORD:0
+DWORD:1
 
 ; Do not sync start settings: Enabled
 Computer
@@ -326,7 +329,7 @@ DWORD:2
 Computer
 Software\Policies\Microsoft\Windows\SettingSync
 DisableStartLayoutSettingSyncUserOverride
-DWORD:0
+DWORD:1
 
 ; --- AI features ---
 ; Copilot is also turned off per user in User.txt, and its app is removed under App removal below.
