@@ -194,3 +194,11 @@ Describe 'Windows Update' {
         }
     }
 }
+
+Describe 'Microsoft Edge sign-in and sync' {
+    It 'are never turned off' {
+        $forbidden = 'BrowserSignin', 'SyncDisabled', 'ForceSync', 'SyncTypesListDisabled', 'NonRemovableProfileEnabled', 'ImplicitSignInEnabled', 'HideFirstRunSignIn'
+        @(Read-OverlayFile -Path (Join-Path $script:OverlayDirectory 'Machine.txt')) |
+            Where-Object { $_.Key -like '*\Microsoft\Edge*' -and $_.Value -in $forbidden } | Should -BeNullOrEmpty
+    }
+}

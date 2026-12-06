@@ -22,6 +22,9 @@ Lines marked (11) apply to Windows 11 only.
 - [ ] Edge opens with no first-run screens, a new tab page without news or promoted sites, no sidebar and no Copilot button.
 - [ ] Settings > Privacy & security > Diagnostics & feedback shows required diagnostic data only, managed by policy.
 - [ ] Settings > Accounts > Windows backup (on Windows 10, "Sync your settings") shows syncing off and not changeable.
+- [ ] Signed in to Edge with sync on: sign-in and sync work, and there is still no Copilot button, Copilot new tab page, writing assistance, tab organiser or image search button.
+- [ ] Windows Security shows no scan-summary or "no action needed" notifications.
+- [ ] Settings > Privacy & security > Text and image generation is off and managed by policy (11).
 - [ ] OneDrive is not installed.
 - [ ] Settings > Windows Update says some settings are managed by the organisation, and "View configured update policies" lists the target feature version, the deadlines and the active hours.
 - [ ] Windows Update still checks for, downloads and installs updates by itself, and offers no newer feature release.
