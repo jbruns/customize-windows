@@ -131,7 +131,7 @@ Try {
             $NewDefinitions = Read-PolicyDefinition -Path $NewPath
 
             $NewPolicies = @(Compare-PolicyDefinition -Reference $OldDefinitions -Difference $NewDefinitions)
-            $Entries = @("Machine.txt", "User.txt" | ForEach-Object { Read-OverlayFile -Path (Join-Path $OverlayPath $_) })
+            $Entries = @(Read-Overlay -Path $OverlayPath)
             $Lost = @(Find-UndefinedOverlayEntry -Entry $Entries -Reference $OldDefinitions -Difference $NewDefinitions)
             Write-Host "  $($NewPolicies.Count) new policies; $($Lost.Count) Overlay entries no longer defined."
             If (-Not($NewPolicies) -and -Not($Lost)) {

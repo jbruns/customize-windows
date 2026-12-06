@@ -26,11 +26,12 @@ Import-Module (Join-Path $PSScriptRoot "OverlayTools.psm1") -Force
 
 $Config = Import-PowerShellDataFile -LiteralPath (Join-Path $PSScriptRoot "PolicyDefinitions.psd1")
 $Definitions = Read-PolicyDefinition -Path $PolicyDefinitionsPath
-$Entries = @("Machine.txt", "User.txt" | ForEach-Object { Read-OverlayFile -Path (Join-Path $OverlayPath $_) })
+$Entries = @(Read-Overlay -Path $OverlayPath)
 $Results = @(Test-OverlayEntry -Entry $Entries -Definition $Definitions -Exception $Config.Exceptions -KnownList $Config.KnownLists)
 
 If ($ReportPath) {
-    $Report = ConvertTo-OverlayReport -Result $Results -DefinitionDescription $Config.Description
+    $FileHeading = @{ "Windows11.txt" = "Computer policy, Windows 11 only"; "Windows10.txt" = "Computer policy, Windows 10 only" }
+    $Report = ConvertTo-OverlayReport -Result $Results -DefinitionDescription $Config.Description -FileHeading $FileHeading
     $ReportPath = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($ReportPath)
     [System.IO.File]::WriteAllText($ReportPath, $Report + "`n", (New-Object System.Text.UTF8Encoding $false))
 }

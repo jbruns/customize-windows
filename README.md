@@ -17,7 +17,7 @@ It is one person's configuration, published as it is. The choices are hard-coded
 
 ## What you get
 
-- **Quiet**: no account prompt in Windows Setup, no ads, tips or suggestions, no Copilot or Recall, a silent Edge, required diagnostic data only, and the preinstalled apps nobody asked for removed. Xbox and Game Bar are left alone.
+- **Quiet**: no account prompt in Windows Setup, no ads, tips or suggestions, no Copilot or Recall, a silent Edge, required diagnostic data only, no restart or feature upgrade you did not choose, and the preinstalled apps nobody asked for removed. Xbox and Game Bar are left alone.
 - **Protection**: the few security settings worth having at home that Windows leaves off, such as attack surface reduction rules and a lock after 15 minutes idle. Microsoft's Security Baseline is not applied; see [ADR 0001](docs/adr/0001-drop-the-security-baseline.md).
 
 Both live in the **Overlay**, two text files of policy settings in [`Overlay/`](Overlay). [`docs/overlay-report.md`](docs/overlay-report.md) lists every setting by its Group Policy name. [`GLOSSARY.md`](GLOSSARY.md) defines the terms.
@@ -88,11 +88,15 @@ Attach `answer.iso` as a second DVD drive, keep it attached through first logon,
 
 ## Changing the Overlay
 
-Edit `Overlay/Machine.txt` or `Overlay/User.txt`. Each entry is four lines in [LGPO text format](https://www.microsoft.com/en-us/download/details.aspx?id=55319), under a comment naming its Group Policy setting.
+Edit the files in `Overlay/`: `Machine.txt` and `User.txt` go on every machine, and `Windows11.txt` or `Windows10.txt` on that Windows only. Each entry is four lines in [LGPO text format](https://www.microsoft.com/en-us/download/details.aspx?id=55319), under a comment naming its Group Policy setting.
 
 - Every push is checked against Microsoft's policy definitions; an entry that no policy defines, or a value the policy does not allow, fails the build.
 - The same run produces a fresh `docs/overlay-report.md` as the `overlay-report` artifact. Commit it with the change.
 - A weekly workflow opens an issue when Microsoft publishes new policy definitions for Windows 11 or Edge.
+
+### Windows Update and the feature release
+
+Updates stay automatic. An installed update waits for you to restart; Windows restarts by itself only if you have not done so 7 days after the update was offered plus a 2-day grace period. The feature release is pinned, so the next one arrives only when you move the pin: change the release (for example `26H2`) in `Overlay/Windows11.txt`, and apply it with `Customize-Windows.ps1` or a reinstall. Move it before the pinned release leaves servicing, or security updates stop. See [ADR 0003](docs/adr/0003-control-when-updates-interrupt-not-whether-they-install.md).
 
 Tests and lint run locally with PowerShell 7, Pester and PSScriptAnalyzer:
 

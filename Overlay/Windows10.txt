@@ -1,0 +1,26 @@
+; Overlay: machine policy for Windows 10 only.
+;
+; Customize-Windows.ps1 applies this file on Windows 10 and never on Windows 11.
+; LGPO text, in the same form as Machine.txt.
+
+; --- Windows Update: feature release ---
+; Stay on Windows 10 22H2 until the owner changes the release below. Quality and security
+; updates for that release keep arriving. Move the pin before the release leaves servicing.
+
+; Select the target Feature Update version: Enabled
+Computer
+Software\Policies\Microsoft\Windows\WindowsUpdate
+TargetReleaseVersion
+DWORD:1
+
+; ...product: Windows 10
+Computer
+Software\Policies\Microsoft\Windows\WindowsUpdate
+ProductVersion
+SZ:Windows 10
+
+; ...release: 22H2
+Computer
+Software\Policies\Microsoft\Windows\WindowsUpdate
+TargetReleaseVersionInfo
+SZ:22H2

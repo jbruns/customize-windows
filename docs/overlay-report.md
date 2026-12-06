@@ -35,6 +35,19 @@ Policy names come from the Windows 11 26H2, Microsoft Edge 158 and Windows Notep
 | Enable OneSettings Auditing | Enabled | `Software\Policies\Microsoft\Windows\DataCollection!EnableOneSettingsAuditing` = `DWORD:1` |
 | Do not show feedback notifications | Enabled | `Software\Policies\Microsoft\Windows\DataCollection!DoNotShowFeedbackNotifications` = `DWORD:1` |
 | Toggle user control over Insider builds | Disabled | `Software\Policies\Microsoft\Windows\PreviewBuilds!AllowBuildPreview` = `DWORD:0` |
+| Specify deadline for automatic updates and restarts for quality update | Enabled | `Software\Policies\Microsoft\Windows\WindowsUpdate!SetComplianceDeadlineForQU` = `DWORD:1` |
+| Specify deadline for automatic updates and restarts for quality update | Deadline (days): 7 | `Software\Policies\Microsoft\Windows\WindowsUpdate!ConfigureDeadlineForQualityUpdates` = `DWORD:7` |
+| Specify deadline for automatic updates and restarts for quality update | Grace period (days): 2 | `Software\Policies\Microsoft\Windows\WindowsUpdate!ConfigureDeadlineGracePeriod` = `DWORD:2` |
+| Specify deadline for automatic updates and restarts for quality update | Don't auto-restart until end of grace period: On | `Software\Policies\Microsoft\Windows\WindowsUpdate!ConfigureDeadlineNoAutoRebootForQualityUpdates` = `DWORD:1` |
+| Specify deadline for automatic updates and restarts for feature update | Enabled | `Software\Policies\Microsoft\Windows\WindowsUpdate!SetComplianceDeadlineForFU` = `DWORD:1` |
+| Specify deadline for automatic updates and restarts for feature update | Deadline (days): 7 | `Software\Policies\Microsoft\Windows\WindowsUpdate!ConfigureDeadlineForFeatureUpdates` = `DWORD:7` |
+| Specify deadline for automatic updates and restarts for feature update | Grace Period (days): 2 | `Software\Policies\Microsoft\Windows\WindowsUpdate!ConfigureDeadlineGracePeriodForFeatureUpdates` = `DWORD:2` |
+| Specify deadline for automatic updates and restarts for feature update | Don't auto-restart until end of grace period: On | `Software\Policies\Microsoft\Windows\WindowsUpdate!ConfigureDeadlineNoAutoRebootForFeatureUpdates` = `DWORD:1` |
+| Specify active hours range for auto-restarts | Enabled | `Software\Policies\Microsoft\Windows\WindowsUpdate!SetActiveHoursMaxRange` = `DWORD:1` |
+| Specify active hours range for auto-restarts | Max range: 18 | `Software\Policies\Microsoft\Windows\WindowsUpdate!ActiveHoursMaxRange` = `DWORD:18` |
+| Turn off auto-restart for updates during active hours | Enabled | `Software\Policies\Microsoft\Windows\WindowsUpdate!SetActiveHours` = `DWORD:1` |
+| Turn off auto-restart for updates during active hours | Start: 6 AM | `Software\Policies\Microsoft\Windows\WindowsUpdate!ActiveHoursStart` = `DWORD:6` |
+| Turn off auto-restart for updates during active hours | End: 12 AM | `Software\Policies\Microsoft\Windows\WindowsUpdate!ActiveHoursEnd` = `DWORD:0` |
 | Archive infrequently used apps | Disabled | `Software\Policies\Microsoft\Windows\Appx!AllowAutomaticAppArchiving` = `DWORD:0` |
 | Do not sync | Enabled | `Software\Policies\Microsoft\Windows\SettingSync!DisableSettingSync` = `DWORD:2` |
 | Do not sync | Allow users to turn syncing on: Off | `Software\Policies\Microsoft\Windows\SettingSync!DisableSettingSyncUserOverride` = `DWORD:1` |
@@ -179,4 +192,20 @@ Policy names come from the Windows 11 26H2, Microsoft Edge 158 and Windows Notep
 | Turn off Windows Copilot | Enabled | `Software\Policies\Microsoft\Windows\WindowsCopilot!TurnOffWindowsCopilot` = `DWORD:1` |
 | Allow Diagnostic Data | AllowTelemetry: Send required diagnostic data | `Software\Policies\Microsoft\Windows\DataCollection!AllowTelemetry` = `DWORD:1` |
 | Configure collection of browsing data for Desktop Analytics | Configure telemetry collection: Do not allow sending intranet or internet history | `Software\Microsoft\Windows\CurrentVersion\Policies\DataCollection!MicrosoftEdgeDataOptIn` = `DWORD:0` |
+
+## Computer policy, Windows 11 only
+
+| Policy | Setting | Registry value |
+| --- | --- | --- |
+| Select the target Feature Update version | Enabled | `Software\Policies\Microsoft\Windows\WindowsUpdate!TargetReleaseVersion` = `DWORD:1` |
+| Select the target Feature Update version | Which Windows product version would you like to receive feature updates for? e.g., Windows 10: Windows 11 | `Software\Policies\Microsoft\Windows\WindowsUpdate!ProductVersion` = `SZ:Windows 11` |
+| Select the target Feature Update version | Target Version for Feature Updates: 26H2 | `Software\Policies\Microsoft\Windows\WindowsUpdate!TargetReleaseVersionInfo` = `SZ:26H2` |
+
+## Computer policy, Windows 10 only
+
+| Policy | Setting | Registry value |
+| --- | --- | --- |
+| Select the target Feature Update version | Enabled | `Software\Policies\Microsoft\Windows\WindowsUpdate!TargetReleaseVersion` = `DWORD:1` |
+| Select the target Feature Update version | Which Windows product version would you like to receive feature updates for? e.g., Windows 10: Windows 10 | `Software\Policies\Microsoft\Windows\WindowsUpdate!ProductVersion` = `SZ:Windows 10` |
+| Select the target Feature Update version | Target Version for Feature Updates: 22H2 | `Software\Policies\Microsoft\Windows\WindowsUpdate!TargetReleaseVersionInfo` = `SZ:22H2` |
 

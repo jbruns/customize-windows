@@ -23,6 +23,9 @@ Lines marked (11) apply to Windows 11 only.
 - [ ] Settings > Privacy & security > Diagnostics & feedback shows required diagnostic data only, managed by policy.
 - [ ] Settings > Accounts > Windows backup (on Windows 10, "Sync your settings") shows syncing off and not changeable.
 - [ ] OneDrive is not installed.
+- [ ] Settings > Windows Update says some settings are managed by the organisation, and "View configured update policies" lists the target feature version, the deadlines and the active hours.
+- [ ] Windows Update still checks for, downloads and installs updates by itself, and offers no newer feature release.
+- [ ] After an update that needs a restart, Windows asks and waits; it does not restart during the first week.
 
 ## Apps
 
