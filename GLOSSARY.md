@@ -5,8 +5,12 @@ How to get a Windows client machine that stays out of its owner's way, using onl
 ## Language
 
 **Annoyance**:
-Anything Windows does unprompted that serves Microsoft rather than the owner: ads, suggestions, consumer content, AI surfaces, preinstalled apps, optional telemetry, setup friction, browser nags, and services or features the owner never uses.
+Anything Windows does unprompted that interrupts the owner or serves Microsoft rather than the owner: ads, suggestions, consumer content, Unsolicited AI, preinstalled apps, optional telemetry, setup friction, browser nags, restarts the owner did not choose, and services or features the owner never uses.
 _Avoid_: Bloat, crapware
+
+**Unsolicited AI**:
+An AI feature that appears, runs or acts without the owner asking for it. Always an Annoyance. AI software the owner chooses to install is not.
+_Avoid_: AI bloat, Copilot (as a catch-all)
 
 **Quiet**:
 The state of a machine with no Annoyances. Quiet is the goal of this project; it says nothing about security posture or how the shell looks.
@@ -19,6 +23,10 @@ _Avoid_: Tweaks, customisation
 **Provisioning**:
 Making a Quiet machine useful to its owner: activation, optional features, software loadout. Part of the install procedure but separate from Quiet.
 _Avoid_: Setup, loadout
+
+**Stable**:
+A machine that still installs security updates automatically, keeps the protections Windows ships with turned on, and returns to Windows' defaults when the Overlay is removed. Quiet is never bought at the cost of Stable.
+_Avoid_: Optimised, lean
 
 **Supported mechanism**:
 A configuration route that Microsoft documents for the purpose: policy, answer files, and app, feature and service management. Component removal, image modification and undocumented settings are not Supported mechanisms.
