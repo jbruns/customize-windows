@@ -1,155 +1,101 @@
 # Customize-Windows
-A simple set of scripts for repeatable Windows Client settings application, using fully supported means, and no extra binaries.
 
-## What does this do?
+How to install Windows so that it stays out of its owner's way, using only what Microsoft documents and supports: an unmodified install image, an answer file, Group Policy, and app, feature and service management. No third-party tools run on the machine, and nothing is patched, stripped or tweaked.
 
-These scripts are more or less my starting point for Windows 10 or Windows 11 client machines. I want an OS that is hardened in reasonable ways without totally killing convenience or just making life rough, but also one that keeps quiet unless something _actually_ needs your attention.
+It is one person's setup, published as it is. The choices are hard-coded and there are no releases.
 
-Luckily, the officially provided Microsoft Security Baseline gets us most of the way there; by essentially starting with a solid security posture, and very carefully dialing back specific things that cater more to a consumer device (like re-enabling Xbox services, for example), we end up with a lean machine that gets out of its own way (and yours).
+> **Status:** the procedure below has not yet been run end to end on a real machine. The test installs are tracked in [#8](https://github.com/jbruns/customize-windows/issues/8) (Windows 11) and [#9](https://github.com/jbruns/customize-windows/issues/9) (Windows 10).
 
-This repo should work for any Windows edition (perhaps even Home, but I have not personally tested this). Local, Domain, Azure AD, or Microsoft accounts are all fine as well; though note that in [Azure] Active Directory situations, some policies may be overridden by your friendly IT Department. If, on the other hand, you _are_ the IT Department, consider importing both the Baseline policies and perhaps the settings stored in this repo, to make it both easier to deploy to clients, and to further customize the settings to your liking.
+## What you need
 
-## Wow, how clever, another Windows customizer. Why?
+- **Windows Enterprise.** The current Windows 11 release (26H2), or Windows 10 22H2.
+- An unmodified Enterprise ISO, and a product key if the machine should activate.
+- A USB stick of 8 GB or more, and a Windows machine to prepare it on.
+- A wired network connection on the new machine. Setup's Wi-Fi screen is skipped.
 
-Three goals:
-1) no third party binaries (or anything else that doesn't already come with Windows).
-2) no Sysprep or modified WIMs, no registry hacks/tweaks.
-3) supported configuration changes only (hence heavy reliance on Group Policy).
+**Pro and Home are not supported.** The policies that turn off consumer content, Windows Spotlight, optional diagnostic data and preinstalled apps are honoured only on Enterprise and Education; on Pro and Home, Windows ignores them without saying so. The script stops on those editions rather than leave a machine that looks configured and is not. See [ADR 0002](docs/adr/0002-own-overlay-on-enterprise-not-a-community-tool.md).
 
-So in short: simple, and fully supported by a completely unmodified Windows installation source.
+## What you get
 
-## What Exact Settings Are Changed?
+- **Quiet**: no account prompt in Setup, no ads, tips or suggestions, no Copilot or Recall, a silent Edge, required diagnostic data only, and the preinstalled apps nobody asked for removed. Xbox and Game Bar are left alone.
+- **Protection**: the few security settings worth having at home that Windows leaves off, such as attack surface reduction rules and a lock after 15 minutes idle. Microsoft's Security Baseline is not applied; see [ADR 0001](docs/adr/0001-drop-the-security-baseline.md).
 
-- For the Security Baseline, [download](https://www.microsoft.com/en-us/download/details.aspx?id=55319) the relevant files for your Windows version. Inside the .zip file that you receive, you'll want to review the files in the **Documentation** subdirectory. It looks scary - but for most use cases is relatively reasonable.
+Both live in the **Overlay**, two text files of policy settings in [`Overlay/`](Overlay). [`docs/overlay-report.md`](docs/overlay-report.md) lists every setting by its Group Policy name. [`GLOSSARY.md`](GLOSSARY.md) defines the terms.
 
-- For the policy settings in this repository (which will be overlaid on top of the Security Baseline - in the case of duplicate settings, this one "wins"), review the .html file included in the release. This is generated simply by using the GPRESULT utility.
+## Install
 
-## Suggested "installation" Process
+### 1. Describe the machine
 
-- Head over to the [Releases](https://github.com/jbruns/customize-windows) page, and download the most recent release that supports your Windows version.
-- Unzip the resulting file to a directory of your choice, for example, `C:\customize-windows`.
-- Make sure your PowerShell execution policy is set to `RemoteSigned`. If it isn't, from an elevated PowerShell window, issue the command `Set-ExecutionPolicy RemoteSigned`.
-- Review the parameters for the `Customize-Windows.ps1` script. The defaults are designed to be fairly safe and sane, but you may want to change them to better suit your setup.
+Copy `machine.example.psd1` to `machine.psd1` and fill in the computer name, the account name, the time zone and, optionally, the product key. Git ignores `machine.psd1`. Anything left out is asked for in the next step.
 
->**Note that there is no turning back!** If you've made changes to the Group Policy settings on this machine, you might want to back them up - for any settings _not_ explicitly changed between either the Security Baseline or the policy bundled here, they'll be left as-is. Anything included in any of these policies, though, will be overridden.
+### 2. Build the media
 
-- Execute the `Customize-Windows.ps1` script. By default, this will:
-  - Gather details about the machine, in order to determine what version the Security Baseline is required, and what parameters to pass to it.
-  - Determine whether the script is running on a virtual machine or not, to help decide whether to install things like Hyper-V.
-  - If not overridden by command-line parameters, download LGPO.exe and the correct version of the Security Baseline package, from Microsoft. These will be unzipped, and LGPO.exe will be copied to the correct place in the Security Baseline directory structure.
-  - Run `Baseline-LocalInstall.ps1` from the Security Baseline.
-  - Run LGPO.exe to overlay the policy settings from this repository (overriding any setting that the Security Baseline might have already set).
-  - Re-enable Xbox services.
-  - Re-enable Xbox Save Game sync task.
-  - Disable other services that are not necessary.
-  - Install a Product Key (if specified), and trigger Windows activation.
-  - Enable one or more Windows optional features.
-  - Remove one or more AppX packages (both for the current user, and as "online/provisioned".)
-  - Uninstall OneDrive.
+From an elevated PowerShell window on a Windows machine, in this folder:
 
-If one or more of these operations aren't for you - the included scripts are designed to be human readable and straightforward. You can remove or alter any of the steps without much fear of breakage or interdependencies. For services, features, and apps, the lists of affected items can easily be tailored to your liking (or even overridden on the commandline, if you prefer).
+```powershell
+.\New-InstallMedia.ps1 -IsoPath C:\path\to\windows-enterprise.iso -MachineFile .\machine.psd1
+```
 
-Horribly fatal errors along the way should (hopefully very early) be caught - but there isn't a ton that can go wrong. Re-running will simply set everything again without any harm. Note that you may want to delete, move, or specify on the command line the location of either LGPO.exe (`-LGPOExe`) or the Security Baseline package (`-SecurityBaselinePath`) if you want to use a copy that was downloaded by the script instead.
+The script lists the USB disks, asks which one to use, and erases it only after you type `ERASE` and its number. It copies the ISO onto the stick unchanged (splitting the install image where FAT32 requires it), then adds the answer file and a `customize-windows` folder holding these scripts, the Overlay, `LGPO.exe` (downloaded from Microsoft) and `machine.psd1`.
 
-## Now what?
+If PowerShell refuses to run the script, allow it for this window first: `Set-ExecutionPolicy -Scope Process Bypass`.
 
-- From here, I really like [StartIsBack](https://www.startisback.com), to help restore some of the start/taskbar/explorer features (and the old context menus, on Windows 11).
-- On Windows 10, I usually trigger an app update from Store, and make sure that ["App Installer" (aka winget)](https://docs.microsoft.com/en-us/windows/package-manager/winget/) is installed. `Install-SWL.ps1` ("Standard Workstation Loadout"?) is a very simple, very lacking of any error handling, way of automating various software package installations for you using winget.
-- The entire directory that you initially extracted customize-windows to may be deleted once you are finished with it. No additional state, files or any other resources are created or left behind elsewhere on your machine.
+### 3. Install Windows
 
----
-<br>
+Boot the new machine from the stick. Setup asks one thing: which disk to install to. Language, keyboard (US English), edition, computer name, time zone, privacy choices and the local administrator account come from the answer file. No Microsoft account is asked for.
 
-## Configuration Reference
-| Parameter | Description | Default
-| --------- | ----------- | -------
-| `-ProductKey` | Specifies the Windows Product Key for this installation. If not specified, nothing is changed. | (null) |
-| `-SecurityBaselinePath` | Specifies the directory where the Security Baseline package is extracted. If not specified, downloads the package from Microsoft. | (null) |
-| `-LGPOExe` | Specifies the absolute path to LGPO.exe. If not specified, downloads LGPO from Microsoft. | (null) |
-| `-OverlayGPO` | Path to LGPO-created backup of "overlay" settings - that is, changes that will applied AFTER the Security Baseline settings. | Included with release |
-| `-ServicesToEnable` | Array of service names that will be restored to 'Manual' start. All Xbox/Gaming services are disabled during Security Baseline application, so by default these services are reset. | "XboxGipSvc", "XblAuthManager", "XblGameSave", "XboxNetApiSvc" |
-| `-FeaturesToEnable` | Array of feature names to enable. `Microsoft-Hyper-V` has an additional check to ensure it is being installed on a physical machine. | "TFTP", "TelnetClient", "Microsoft-Windows-Subsystem-Linux", "Microsoft-Hyper-V" |
-| `-ServicesToDisable` | Array of service names that will be set to 'Disabled' start. Conservative by default, but be sure to audit the list first for your scenario. | See [list](https://github.com/jbruns/customize-windows#services-disabled-by-default) below |
-| `-AppsToRemove` | Array of AppX package names that will be uninstalled (for the current user and "online/provisioned"). | See [list](https://github.com/jbruns/customize-windows#appx-packages-uninstalled-by-default) below |
-<br>
+### 4. First logon
 
-## Updating the Group Policy Settings
+Leave the stick in. Windows signs in to the new account once, with an empty password, and opens a window that:
 
-To update the settings alongside a new Windows version, I start with a "clean" VM, installed via an .iso retreived from my.visualstudio.com. 
+1. makes you set a password;
+2. applies the Overlay, disables a handful of unused services, uninstalls OneDrive, installs the product key and activates, and enables WSL and (on physical machines) Hyper-V;
+3. offers to restart.
 
-Instead of applying all of the customizations to this machine, I run LGPO to apply the existing "WorkstationConfigOverlay" policy. For example:
+Restart. The preinstalled apps go at the next sign-in. A log is kept in `%TEMP%\customize-windows-FirstLogon.log`.
 
-`LGPO /v /g C:\customize-windows\WorkstationConfigOverlay\{7E5797A8-4B91-4F83-ACBE-CFED9FDA1200}`
+### 5. Software
 
-Then, using `gpedit.msc` and referring to the "New Settings in Windows (version)" spreadsheet which comes with that version's Security Baseline package, I make any relevant changes.
+Once signed in, install the usual software with winget, from the stick (replace `D:` with the stick's drive letter):
 
-After all that, I export the new policy:
+```powershell
+powershell -ExecutionPolicy Bypass -File D:\customize-windows\Install-SWL.ps1
+```
 
-`LGPO /b C:\customize-windows\WorkstationConfigOverlay -n "WorkstationConfigOverlay"`
+The list is in [`Install-SWL.ps1`](Install-SWL.ps1); edit it to taste. How the taskbar, Start menu and Explorer look is Personalisation, and is left to the owner.
 
-Note that the specified directory must exist, or LGPO will just keep spitting syntax help at you.
+### 6. Check
 
-Now, we should have a new `{guid}` directory, which replaces the old one, and contains our new set of settings.
+Go through the [Quiet checklist](docs/quiet-checklist.md).
 
-Finally, I run `GPRESULT /H WorkstationConfigOverlay-mmddyy.html` to generate a report of the settings for review.
+## Virtual machines
 
-<br>
+A VM takes the unmodified Windows ISO plus a small second ISO with the answer file and scripts. Build the second one on any system with PowerShell:
 
----
+```powershell
+./New-InstallMedia.ps1 -StagingFolder ./answer -MachineFile ./machine.psd1
+```
 
-## Printing (or "why are my print jobs silently failing?")
+then turn the folder into an ISO:
 
-If you need to be able to print to either a local USB or network printer, and you are not joined to a domain, a policy added by the Security Baseline will probably get in your way:
+```powershell
+oscdimg -u2 -udfver102 answer answer.iso                # Windows, with the Windows ADK
+hdiutil makehybrid -iso -joliet -o answer.iso answer    # macOS
+```
 
-*Local Computer Policy\User Configuration\Administrative Templates\Control Panel\Printers*
-  - Enable Device Control Printing Restrictions -> set to Disabled
+Attach `answer.iso` as a second DVD drive and install as above. Hyper-V is not enabled inside a VM.
 
-You can verify that this policy is denying print jobs by examining the Event Log under Applications and Services Logs\Microsoft\Windows\PrintService\Admin. You'll see something like:
+## Changing the Overlay
 
-`The current print job was rejected due to Device Control Print Restrictions. Rejection Reason: Non-USB local printing not permitted`
+Edit `Overlay/Machine.txt` or `Overlay/User.txt`. Each entry is four lines in [LGPO text format](https://www.microsoft.com/en-us/download/details.aspx?id=55319), under a comment naming its Group Policy setting.
 
-## Services Disabled by default
+- Every push is checked against Microsoft's policy definitions; an entry that no policy defines, or a value the policy does not allow, fails the build.
+- The same run produces a fresh `docs/overlay-report.md` as the `overlay-report` artifact. Commit it with the change.
+- A weekly workflow opens an issue when Microsoft publishes new policy definitions for Windows 11 or Edge.
 
-| Service | Notes |
-| ------- | ----- |
-| AJRouter | AllJoyn Router. https://openconnectivity.org/technology/reference-implementation/alljoyn/ |
-| ALG | Application Level Gateway |
-| SharedAccess | Internet Connection Sharing |
-| SmsRouter | Microsoft Windows SMS Router Service |
-| SEMgrSvc | Payments and NFC/SE Manager |
-| PhoneSvc | Phone Service |
-| RetailDemo | Retail Demo Service |
-| wisvc | Windows Insider |
-| WMPNetworkSvc | Shares Windows Media Player libraries on the network |
-| WwanSvc | Mobile Broadband support |
+Tests and lint run locally with PowerShell 7, Pester and PSScriptAnalyzer:
 
-## AppX packages uninstalled by default
-
-        # Windows 10 specific
-        "Microsoft.Office.OneNote",
-        "Microsoft.Messaging",
-        "Microsoft.SkypeApp",
-        # Windows 11 + Windows 10 common
-        "Clipchamp.Clipchamp",
-        "Microsoft.BingNews",
-        "Microsoft.BingWeather",
-        "Microsoft.GetHelp",
-        "Microsoft.Getstarted",
-        "Microsoft.MicrosoftOfficeHub",
-        "Microsoft.MicrosoftSolitaireCollection",
-        "Microsoft.MicrosoftStickyNotes",
-        "Microsoft.OutlookForWindows",
-        "Microsoft.Paint",
-        "Microsoft.People",
-        "Microsoft.PowerAutomateDesktop",
-        "Microsoft.Windows.DevHome",
-        "Microsoft.Windows.Photos",
-        "Microsoft.WindowsAlarms",
-        "Microsoft.windowscommunicationsapps",
-        "Microsoft.WindowsFeedbackHub",
-        "Microsoft.WindowsMaps",
-        "Microsoft.WindowsSoundRecorder",
-        "Microsoft.YourPhone",
-        "Microsoft.ZuneMusic",
-        "Microsoft.ZuneVideo",
-        "MicrosoftCorporationII.QuickAssist"
+```powershell
+Invoke-Pester -Path tests
+Invoke-ScriptAnalyzer -Path . -Recurse -Settings ./PSScriptAnalyzerSettings.psd1
+```
