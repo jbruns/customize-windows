@@ -7,11 +7,15 @@
         @{
             Name = 'Windows 11 26H2'
             Type = 'Msi'
+            # The Download Center page this came from; the watch workflow looks for a higher one.
+            DownloadId = 108847
             Url  = 'https://download.microsoft.com/download/9159cafd-e6a0-4053-bb43-289376d5f1a7/Administrative%20Templates%20(.admx)%20for%20Windows%2011%20Sep%202026%20Update.msi'
         }
         @{
             Name = 'Microsoft Edge 158'
             Type = 'CabOfZip'
+            # The watch workflow looks for a higher Stable major version.
+            Version = '158.0.4370.61'
             Url  = 'https://msedge.sf.dl.delivery.mp.microsoft.com/filestreamingservice/files/812ee606-7d55-46f7-b270-00004bbe6123/MicrosoftEdgePolicyTemplates.cab'
         }
         @{
@@ -20,6 +24,22 @@
             Url  = 'https://download.microsoft.com/download/72ea16a9-4cc9-4032-945d-3a56a483d034/WindowsNotepadAdminTemplates.cab'
         }
     )
+
+    # Words in a new policy's display name that make it a likely candidate for the Overlay. Used only to
+    # sort the watch workflow's issue. Words match where a word starts, in any case; abbreviations in
+    # capitals match exactly.
+    CandidateKeywords = @{
+        Quiet      = @(
+            'Copilot', 'AI', 'Recall', 'Click to Do', 'Agent', 'Recommend', 'Suggest', 'Tips', 'Spotlight', 'Widget', 'News',
+            'Feed', 'Consumer', 'Advertis', 'Promot', 'Shopping', 'Rewards', 'Bing', 'Feedback', 'Telemetry', 'Diagnostic',
+            'First run', 'Welcome', 'What''s new', 'Sidebar', 'Sync', 'Microsoft account', 'Sign in', 'Sign-in',
+            'Notification', 'Upsell', 'Search highlights', 'Cloud content'
+        )
+        Protection = @(
+            'SmartScreen', 'Defender', 'Phishing', 'Exploit', 'Ransomware', 'Credential', 'Tamper', 'Attack surface',
+            'Network protection', 'LSA', 'NTLM', 'SMB', 'LLMNR', 'NetBIOS', 'AutoPlay', 'AutoRun', 'Malware', 'Unsafe', 'Insecure'
+        )
+    }
 
     Exceptions  = @(
         @{
