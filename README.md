@@ -28,7 +28,7 @@ Both live in the **Overlay**, a few text files of policy settings in [`Overlay/`
 
 Copy `machine.example.psd1` to `machine.psd1` and fill in the computer name, the account name, the time zone and, optionally, the product key. Git ignores `machine.psd1`. A computer name, account name or time zone left out is asked for in the next step; without a product key, activation is skipped.
 
-The software installed in step 5 is listed in [`Install-SWL.ps1`](Install-SWL.ps1). Edit it now; the media gets a copy.
+The software installed in step 5 is the **Loadout**, listed in [`Loadout.psd1`](Loadout.psd1). Edit it now; the media gets a copy. To give this machine only part of it, set `LoadoutGroups` or `LoadoutSkip` in `machine.psd1`.
 
 ### 2. Build the media
 
@@ -57,13 +57,36 @@ Restart and sign in. On Windows 11 the preinstalled apps are removed at that sig
 
 ### 5. Software
 
-Install the usual software with winget, from the stick (replace `D:` with its drive letter):
+Install the Loadout with winget, from the stick (replace `D:` with its drive letter). Use a normal PowerShell window, not an elevated one:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File D:\customize-windows\Install-SWL.ps1
+powershell -ExecutionPolicy Bypass -File D:\customize-windows\Install-Loadout.ps1
 ```
 
-On Windows 10, update "App Installer" from the Microsoft Store first if `winget` is not found. How the taskbar, Start menu and Explorer look is Personalisation, and is left to the owner.
+It fetches Microsoft's WinGet module, installs or repairs winget if needed, and asks for elevation once. After that it needs no attention. It ends with a table of what happened to each package and the steps left to you, such as entering licence keys. One package failing does not stop the others.
+
+- **Run it again** whenever you like: it installs only what is missing and never uninstalls anything.
+- **`-WhatIf`** prints the plan and changes nothing.
+- **`-Upgrade`** also upgrades Loadout packages that are present, except those that update themselves.
+- **`-SkipShellPatchers`** leaves out Shell patchers such as StartAllBack.
+
+Logs are `%TEMP%\customize-windows-Loadout.log` and, per package, the `%TEMP%\customize-windows-Loadout` folder.
+
+#### When a download does not match
+
+winget checks every download against a hash in its manifest. A vendor that replaces a download without changing its name breaks that check until the manifest is corrected, usually within days. The run then fails that package and prints the expected and actual hashes, the download's signature and signer, and its version. If you are satisfied the file is the vendor's, install that one package anyway:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File D:\customize-windows\Install-Loadout.ps1 -AllowHashMismatch GPSoftware.DirectoryOpus
+```
+
+That run asks for elevation twice (to permit the override in winget, then to withdraw the permission), and the package's own installer asks once more.
+
+#### Before a Windows feature update
+
+A Shell patcher depends on Explorer internals that feature updates change, and Windows preview builds have been reported to refuse an upgrade with one installed. Uninstall StartAllBack before a feature update, then run `Install-Loadout.ps1` again afterwards.
+
+How the taskbar, Start menu and Explorer look is Personalisation. The Loadout can install software for it; setting it up is left to the owner.
 
 ### 6. Check
 

@@ -8,8 +8,8 @@
     when it is too big for FAT32; the image's contents are not changed), and then adds:
 
         autounattend.xml                 written by New-AnswerFile.ps1 for this machine
-        customize-windows\               FirstLogon.ps1, Customize-Windows.ps1, Install-SWL.ps1,
-                                         the Overlay, LGPO.exe and the machine file
+        customize-windows\               FirstLogon.ps1, Customize-Windows.ps1, the Loadout and its
+                                         installer, the Overlay, LGPO.exe and the machine file
 
     With -StagingFolder, it writes only those additions into a folder. That folder, made into an ISO
     and attached to a virtual machine as a second DVD drive beside the unmodified Windows ISO, gives
@@ -48,7 +48,7 @@ param (
 $ErrorActionPreference = "Stop"
 
 $LGPODownloadLocation = "https://download.microsoft.com/download/8/5/C/85C25433-A1B0-4FFA-9429-7E023E7DA8D8/LGPO.zip"
-$PayloadFiles = "FirstLogon.ps1", "Customize-Windows.ps1", "Install-SWL.ps1"
+$PayloadFiles = "FirstLogon.ps1", "Customize-Windows.ps1", "Install-Loadout.ps1", "LoadoutTools.psm1", "Loadout.psd1"
 # FAT32 cannot hold a file of 4 GB or more, and Windows will not format a FAT32 volume above 32 GB,
 # so bigger sticks get a partition safely under that.
 $Fat32MaxFileSize = 4GB - 1
