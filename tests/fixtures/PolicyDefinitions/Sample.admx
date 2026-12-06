@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<policyDefinitions xmlns="http://schemas.microsoft.com/GroupPolicy/2006/07/PolicyDefinitions" revision="1.0" schemaVersion="1.0">
+  <policies>
+    <policy name="QuietThing" class="Machine" displayName="$(string.QuietThing)" key="Software\Policies\Sample" valueName="QuietThing">
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="UserThing" class="User" displayName="$(string.UserThing)" key="Software\Policies\Sample" valueName="UserThing">
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="Mode" class="Both" displayName="$(string.Mode)" presentation="$(presentation.Mode)" key="Software\Policies\Sample">
+      <elements>
+        <enum id="ModeChoice" valueName="Mode">
+          <item displayName="$(string.Mode_Off)"><value><decimal value="0" /></value></item>
+          <item displayName="$(string.Mode_Loud)"><value><decimal value="2" /></value></item>
+        </enum>
+        <boolean id="Override" valueName="ModeOverride">
+          <trueValue><decimal value="0" /></trueValue>
+          <falseValue><decimal value="1" /></falseValue>
+        </boolean>
+        <text id="Note" valueName="ModeNote" />
+        <list id="Rules" key="Software\Policies\Sample\Rules" explicitValue="true" />
+      </elements>
+    </policy>
+  </policies>
+</policyDefinitions>
