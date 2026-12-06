@@ -7,11 +7,18 @@
       <string id="Mode">Choose the mode</string>
       <string id="Mode_Off">Off entirely</string>
       <string id="Mode_Loud">Loud</string>
+      <string id="Level">Set the level</string>
+      <string id="Level_Block">Block</string>
+      <string id="Level_Audit">Audit</string>
+      <string id="Pinned">Pin the rules</string>
     </stringTable>
     <presentationTable>
       <presentation id="Mode">
         <dropdownList refId="ModeChoice">Mode:</dropdownList>
         <checkBox refId="Override">Let users change the mode.</checkBox>
+      </presentation>
+      <presentation id="Level">
+        <dropdownList refId="LevelChoice">Level:</dropdownList>
       </presentation>
     </presentationTable>
   </resources>

@@ -9,7 +9,7 @@ permissions:
 
 concurrency:
   group: validate-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   validate:
@@ -39,7 +39,7 @@ jobs:
         shell: pwsh
         run: |
           $result = Invoke-Pester -Path tests -PassThru
-          if ($result.FailedCount -gt 0) { exit 1 }
+          if ($result.Result -ne 'Passed') { exit 1 }
 
       - name: Download Microsoft's policy definitions
         shell: pwsh
@@ -47,7 +47,7 @@ jobs:
 
       # Read-only for the Overlay: this step only checks it and writes the report.
       - name: Check the Overlay against the policy definitions
-        shell: pwsh
+        shell: powershell
         run: |
           New-Item -ItemType Directory -Path "$env:RUNNER_TEMP/report" -Force | Out-Null
           ./tools/Test-Overlay.ps1 -PolicyDefinitionsPath "$env:RUNNER_TEMP/PolicyDefinitions" -ReportPath "$env:RUNNER_TEMP/report/overlay-report.md"

@@ -20,8 +20,22 @@
           <falseValue><decimal value="1" /></falseValue>
         </boolean>
         <text id="Note" valueName="ModeNote" />
+        <multiText id="ModeNames" valueName="ModeNames" />
+        <decimal id="ModeLimit" valueName="ModeLimit" minValue="1" maxValue="10" />
         <list id="Rules" key="Software\Policies\Sample\Rules" explicitValue="true" />
       </elements>
+    </policy>
+    <policy name="Level" class="Machine" displayName="$(string.Level)" presentation="$(presentation.Level)" key="Software\Policies\Sample" valueName="Level">
+      <elements>
+        <enum id="LevelChoice" valueName="Level">
+          <item displayName="$(string.Level_Block)"><value><decimal value="1" /></value></item>
+          <item displayName="$(string.Level_Audit)"><value><decimal value="2" /></value></item>
+        </enum>
+      </elements>
+    </policy>
+    <policy name="Pinned" class="Machine" displayName="$(string.Pinned)" key="Software\Policies\Sample\Rules" valueName="Pinned">
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
     </policy>
   </policies>
 </policyDefinitions>

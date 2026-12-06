@@ -6,7 +6,7 @@ Set-StrictMode -Version 2
 function Read-OverlayFile {
     <#
     .SYNOPSIS
-        Returns the entries of an LGPO text file: Configuration, Key, Value (the value's name) and Action.
+        Returns the entries of an LGPO text file: Configuration, Key, ValueName and Action.
     #>
     param([Parameter(Mandatory = $true)][string]$Path)
 
@@ -18,19 +18,34 @@ function Read-OverlayFile {
         [pscustomobject]@{
             Configuration = $lines[$i]
             Key           = $lines[$i + 1]
-            Value         = $lines[$i + 2]
+            ValueName     = $lines[$i + 2]
             Action        = $lines[$i + 3]
         }
     }
 }
 
+function Get-RegistryValueId {
+    # The registry is case-insensitive, so the index is too.
+    param([string]$Key, [string]$ValueName)
+    ('{0}!{1}' -f $Key, $ValueName).ToLowerInvariant()
+}
+
+function Get-ChildElement {
+    param($Node, [string]$Name)
+    if (-not $Node) { return @() }
+    @($Node.ChildNodes | Where-Object { $_.NodeType -eq 'Element' -and (-not $Name -or $_.LocalName -eq $Name) })
+}
+
 function Get-DefinedValue {
-    # The value inside an ADMX <enabledValue>, <trueValue>, <item><value> and the like, as text.
+    # The value inside an ADMX <enabledValue>, <trueValue>, <item><value> and the like: its text and
+    # registry type. Nothing for <delete/> (the state removes the value) or a missing node.
     param($Node)
-    if (-not $Node) { return $null }
-    foreach ($child in $Node.ChildNodes) {
-        if ($child.LocalName -eq 'decimal' -or $child.LocalName -eq 'longDecimal') { return $child.GetAttribute('value') }
-        if ($child.LocalName -eq 'string') { return $child.InnerText }
+    foreach ($child in (Get-ChildElement $Node)) {
+        switch ($child.LocalName) {
+            'decimal' { return @{ Data = $child.GetAttribute('value'); Type = 'DWORD' } }
+            'longDecimal' { return @{ Data = $child.GetAttribute('value'); Type = 'QWORD' } }
+            'string' { return @{ Data = $child.InnerText; Type = 'SZ' } }
+        }
     }
     return $null
 }
@@ -42,26 +57,36 @@ function Read-PolicyDefinition {
 
     .OUTPUTS
         A hashtable. Keys are "<registry key>!<value name>" in lower case, or "<registry key>!*" for list
-        policies that accept any value name. Each holds an array of definitions.
+        policies, which write value names the administrator supplies. Each holds an array of definitions.
     #>
     param([Parameter(Mandatory = $true)][string]$Path)
 
     $index = @{}
     $add = {
         param($Key, $ValueName, $Definition)
-        $id = ('{0}!{1}' -f $Key, $ValueName).ToLowerInvariant()
+        $id = Get-RegistryValueId $Key $ValueName
         if (-not $index.ContainsKey($id)) { $index[$id] = @() }
         $index[$id] += [pscustomobject]$Definition
     }
+    $addState = {
+        param($Definition, $Defined, $Name)
+        if ($Defined -and -not $Definition.States.ContainsKey($Defined.Data)) {
+            $Definition.States[$Defined.Data] = $Name
+            $Definition.Types[$Defined.Type] = $true
+        }
+    }
 
-    $admxFiles = @(Get-ChildItem -LiteralPath $Path -Filter '*.admx' -File | Sort-Object Name)
-    if (-not $admxFiles) { throw "No .admx files in $Path." }
+    # Ordinal order, so the same files give the same result on every platform.
+    $admxPaths = [string[]]@(Get-ChildItem -LiteralPath $Path -Filter '*.admx' -File | ForEach-Object { $_.FullName })
+    if (-not $admxPaths) { throw "No .admx files in $Path." }
+    [array]::Sort($admxPaths, [System.StringComparer]::OrdinalIgnoreCase)
 
-    foreach ($file in $admxFiles) {
+    foreach ($admxPath in $admxPaths) {
+        $fileName = [System.IO.Path]::GetFileName($admxPath)
         $strings = @{}
         # Labels of the controls in each policy's dialog: "<presentation id>/<refId>" -> text.
         $labels = @{}
-        $adml = Join-Path (Join-Path $Path 'en-US') ([System.IO.Path]::ChangeExtension($file.Name, '.adml'))
+        $adml = Join-Path (Join-Path $Path 'en-US') ([System.IO.Path]::ChangeExtension($fileName, '.adml'))
         if (Test-Path -LiteralPath $adml) {
             $admlXml = New-Object System.Xml.XmlDocument
             $admlXml.Load($adml)
@@ -69,8 +94,9 @@ function Read-PolicyDefinition {
                 $strings[$string.GetAttribute('id')] = ($string.InnerText -replace '\s+', ' ').Trim()
             }
             foreach ($presentation in $admlXml.GetElementsByTagName('presentation')) {
-                foreach ($control in ($presentation.ChildNodes | Where-Object { $_.NodeType -eq 'Element' -and $_.GetAttribute('refId') })) {
-                    $label = ($control.InnerText -replace '\s+', ' ').Trim().TrimEnd('.', ':')
+                foreach ($control in (Get-ChildElement $presentation | Where-Object { $_.GetAttribute('refId') })) {
+                    # Some labels end in footnote asterisks.
+                    $label = ($control.InnerText -replace '\s+', ' ').Trim().TrimEnd('.', ':', '*', ' ')
                     if ($label) { $labels[('{0}/{1}' -f $presentation.GetAttribute('id'), $control.GetAttribute('refId'))] = $label }
                 }
             }
@@ -82,79 +108,76 @@ function Read-PolicyDefinition {
         }
 
         $admx = New-Object System.Xml.XmlDocument
-        $admx.Load($file.FullName)
+        $admx.Load($admxPath)
         foreach ($policy in $admx.GetElementsByTagName('policy')) {
-            $common = @{
-                File    = $file.Name
-                Policy  = $policy.GetAttribute('name')
-                Name    = (& $resolve $policy.GetAttribute('displayName'))
-                Class   = $policy.GetAttribute('class')
-                Element = $null
-                AnyName = $false
-                Kind    = 'Policy'
-                States  = @{}
-            }
             $policyKey = $policy.GetAttribute('key')
             $presentationId = $policy.GetAttribute('presentation') -replace '^\$\(presentation\.(.+)\)$', '$1'
+            $new = {
+                param($Kind)
+                @{
+                    File = $fileName; Policy = $policy.GetAttribute('name'); Name = (& $resolve $policy.GetAttribute('displayName'))
+                    Class = $policy.GetAttribute('class'); Kind = $Kind; Element = $null
+                    # States: data -> what it means. Empty when any data is allowed. Types: registry types written.
+                    States = @{}; Types = @{}; Min = $null; Max = $null
+                }
+            }
 
             if ($policy.GetAttribute('valueName')) {
-                $definition = $common.Clone()
-                $definition.States = @{}
-                $enabled = Get-DefinedValue ($policy.ChildNodes | Where-Object { $_.LocalName -eq 'enabledValue' })
-                $disabled = Get-DefinedValue ($policy.ChildNodes | Where-Object { $_.LocalName -eq 'disabledValue' })
-                # With no explicit values, Enabled writes 1.
-                if ($null -eq $enabled) { $enabled = '1' }
-                $definition.States[$enabled] = 'Enabled'
-                if ($null -ne $disabled) { $definition.States[$disabled] = 'Disabled' }
+                $definition = & $new 'Policy'
+                $enabledNode = Get-ChildElement $policy 'enabledValue' | Select-Object -First 1
+                if ($enabledNode) { & $addState $definition (Get-DefinedValue $enabledNode) 'Enabled' }
+                else { & $addState $definition @{ Data = '1'; Type = 'DWORD' } 'Enabled' }   # the default when none is given
+                & $addState $definition (Get-DefinedValue (Get-ChildElement $policy 'disabledValue' | Select-Object -First 1)) 'Disabled'
                 & $add $policyKey $policy.GetAttribute('valueName') $definition
             }
 
             foreach ($listName in 'enabledList', 'disabledList') {
-                foreach ($list in ($policy.ChildNodes | Where-Object { $_.LocalName -eq $listName })) {
-                    foreach ($item in ($list.ChildNodes | Where-Object { $_.LocalName -eq 'item' })) {
-                        $definition = $common.Clone()
-                        $definition.Kind = 'ListItem'
-                        $definition.States = @{}
-                        $value = Get-DefinedValue ($item.ChildNodes | Where-Object { $_.LocalName -eq 'value' })
-                        if ($null -ne $value) { $definition.States[$value] = $(if ($listName -eq 'enabledList') { 'Enabled' } else { 'Disabled' }) }
+                foreach ($list in (Get-ChildElement $policy $listName)) {
+                    foreach ($item in (Get-ChildElement $list 'item')) {
+                        $definition = & $new 'Policy'
+                        & $addState $definition (Get-DefinedValue (Get-ChildElement $item 'value' | Select-Object -First 1)) ($listName -replace 'List$', '' -replace '^e', 'E' -replace '^d', 'D')
                         $itemKey = $(if ($item.GetAttribute('key')) { $item.GetAttribute('key') } else { $policyKey })
                         & $add $itemKey $item.GetAttribute('valueName') $definition
                     }
                 }
             }
 
-            foreach ($elements in ($policy.ChildNodes | Where-Object { $_.LocalName -eq 'elements' })) {
-                foreach ($element in ($elements.ChildNodes | Where-Object { $_.NodeType -eq 'Element' })) {
-                    $definition = $common.Clone()
-                    $definition.Kind = 'Element'
+            foreach ($elements in (Get-ChildElement $policy 'elements')) {
+                foreach ($element in (Get-ChildElement $elements)) {
+                    $definition = & $new 'Element'
                     $definition.Element = $element.GetAttribute('id')
                     $labelId = '{0}/{1}' -f $presentationId, $definition.Element
                     if ($labels.ContainsKey($labelId)) { $definition.Element = $labels[$labelId] }
-                    $definition.AnyName = ($element.LocalName -eq 'list')
-                    $definition.States = @{}
                     $elementKey = $(if ($element.GetAttribute('key')) { $element.GetAttribute('key') } else { $policyKey })
+                    $valueName = $element.GetAttribute('valueName')
 
                     switch ($element.LocalName) {
                         'list' {
                             # A list writes one value per row, under names the administrator supplies.
-                            & $add $elementKey '*' $definition
+                            $definition.Kind = 'List'
+                            $valueName = '*'
                         }
                         'boolean' {
-                            $true_ = Get-DefinedValue ($element.ChildNodes | Where-Object { $_.LocalName -eq 'trueValue' })
-                            $false_ = Get-DefinedValue ($element.ChildNodes | Where-Object { $_.LocalName -eq 'falseValue' })
-                            $definition.States[$(if ($null -ne $true_) { $true_ } else { '1' })] = 'On'
-                            $definition.States[$(if ($null -ne $false_) { $false_ } else { '0' })] = 'Off'
+                            $on = Get-DefinedValue (Get-ChildElement $element 'trueValue' | Select-Object -First 1)
+                            $off = Get-DefinedValue (Get-ChildElement $element 'falseValue' | Select-Object -First 1)
+                            & $addState $definition $(if ($on) { $on } else { @{ Data = '1'; Type = 'DWORD' } }) 'On'
+                            & $addState $definition $(if ($off) { $off } else { @{ Data = '0'; Type = 'DWORD' } }) 'Off'
                         }
                         'enum' {
-                            foreach ($item in ($element.ChildNodes | Where-Object { $_.LocalName -eq 'item' })) {
-                                $value = Get-DefinedValue ($item.ChildNodes | Where-Object { $_.LocalName -eq 'value' })
-                                if ($null -ne $value) { $definition.States[$value] = (& $resolve $item.GetAttribute('displayName')) }
+                            foreach ($item in (Get-ChildElement $element 'item')) {
+                                & $addState $definition (Get-DefinedValue (Get-ChildElement $item 'value' | Select-Object -First 1)) (& $resolve $item.GetAttribute('displayName'))
                             }
                         }
+                        'decimal' {
+                            $definition.Types['DWORD'] = $true
+                            if ($element.GetAttribute('minValue')) { $definition.Min = [long]$element.GetAttribute('minValue') }
+                            if ($element.GetAttribute('maxValue')) { $definition.Max = [long]$element.GetAttribute('maxValue') }
+                        }
+                        'longDecimal' { $definition.Types['QWORD'] = $true }
+                        'text' { $definition.Types['SZ'] = $true; $definition.Types['EXSZ'] = $true }
+                        'multiText' { $definition.Types['MULTISZ'] = $true }
                     }
-                    if ($element.LocalName -ne 'list' -and $element.GetAttribute('valueName')) {
-                        & $add $elementKey $element.GetAttribute('valueName') $definition
-                    }
+                    if ($valueName) { & $add $elementKey $valueName $definition }
                 }
             }
         }
@@ -167,60 +190,98 @@ function Test-OverlayEntry {
     .SYNOPSIS
         Matches Overlay entries to policy definitions.
 
+    .DESCRIPTION
+        An entry is recognised when a policy definition sets that registry value, for that one of
+        Computer and User, with that registry type, and (where the policy lists its values) that value.
+
     .OUTPUTS
-        One object per entry: the entry's fields plus Known, Problem, PolicyName, Setting and Source.
+        One object per entry: the entry's fields plus Known, Problem, PolicyName, Setting and Note.
     #>
     param(
         [Parameter(Mandatory = $true)][object[]]$Entry,
         [Parameter(Mandatory = $true)][hashtable]$Definition,
-        # Values that are deliberately in the Overlay but are not ADMX policies: hashtables with Key, Value, Name, Reason.
-        [hashtable[]]$Exception = @()
+        # Values that are deliberately in the Overlay but are not template policies: Configuration, Key, ValueName, Name, Reason.
+        [hashtable[]]$Exception = @(),
+        # Value names and data allowed under a list policy's key, for lists whose rows Microsoft documents
+        # elsewhere: Key, Names (name -> description) and Data (data -> meaning).
+        [hashtable[]]$KnownList = @()
     )
 
-    foreach ($e in $Entry) {
+    foreach ($item in $Entry) {
         $result = [ordered]@{
-            Configuration = $e.Configuration; Key = $e.Key; Value = $e.Value; Action = $e.Action
-            Known = $false; Problem = $null; PolicyName = $null; Setting = $null; Source = $null
+            Configuration = $item.Configuration; Key = $item.Key; ValueName = $item.ValueName; Action = $item.Action
+            Known = $false; Problem = $null; PolicyName = $null; Setting = $null; Note = $null
         }
-        $type, $data = $e.Action -split ':', 2
-        $wantedClass = $(if ($e.Configuration -eq 'Computer') { 'Machine' } else { 'User' })
+        $type, $data = $item.Action -split ':', 2
+        $data = "$data"
+        $shownData = $(if ($type -eq 'MULTISZ') { $data -replace '\\0', ', ' } else { $data })
+        $wantedClass = $(if ($item.Configuration -eq 'Computer') { 'Machine' } else { 'User' })
 
-        $accepted = @($Exception | Where-Object { $_.Key -eq $e.Key -and $_.Value -eq $e.Value }) | Select-Object -First 1
-        $exact = @($Definition[('{0}!{1}' -f $e.Key, $e.Value).ToLowerInvariant()])
-        $list = @($Definition[('{0}!*' -f $e.Key).ToLowerInvariant()])
-        $candidates = @(@($exact) + @($list) | Where-Object { $_ })
+        $accepted = @($Exception | Where-Object { $_.Configuration -eq $item.Configuration -and $_.Key -eq $item.Key -and $_.ValueName -eq $item.ValueName }) | Select-Object -First 1
+        # A value a policy names outright is judged by that policy; a list only vouches for names nothing else defines.
+        $candidates = @($Definition[(Get-RegistryValueId $item.Key $item.ValueName)] | Where-Object { $_ })
+        if (-not $candidates) { $candidates = @($Definition[(Get-RegistryValueId $item.Key '*')] | Where-Object { $_ }) }
+        $sameClass = @($candidates | Where-Object { $_.Class -eq $wantedClass -or $_.Class -eq 'Both' })
+        $sameType = @($sameClass | Where-Object { $_.Types.Count -eq 0 -or $_.Types.ContainsKey($type) })
+        $fits = @($sameType | Where-Object {
+                ($_.States.Count -eq 0 -or $_.States.ContainsKey($data)) -and
+                ($null -eq $_.Min -or ($data -match '^\d+$' -and [long]$data -ge $_.Min)) -and
+                ($null -eq $_.Max -or ($data -match '^\d+$' -and [long]$data -le $_.Max))
+            })
+        # A dialog control says more than the policy's bare on/off.
+        $match = @(@($fits | Where-Object { $_.Kind -ne 'Policy' }) + @($fits | Where-Object { $_.Kind -eq 'Policy' })) | Select-Object -First 1
 
         if ($accepted) {
             $result.Known = $true
             $result.PolicyName = $accepted.Name
-            $result.Setting = $data
-            $result.Source = "Not an ADMX policy: $($accepted.Reason)"
+            $result.Setting = $shownData
+            $result.Note = "Not a template policy: $($accepted.Reason)"
         }
         elseif (-not $candidates) {
             $result.Problem = 'No policy definition sets this registry value.'
         }
-        else {
-            $sameClass = @($candidates | Where-Object { $_.Class -eq $wantedClass -or $_.Class -eq 'Both' })
-            # A definition that lists its values only matches when this entry's value is one of them.
-            $match = $sameClass | Where-Object { $_.States.Count -eq 0 -or $_.States.ContainsKey("$data") } | Select-Object -First 1
-            if (-not $sameClass) {
-                $result.Problem = "The policy '$($candidates[0].Name)' is $($candidates[0].Class)-only, but this entry is under $($e.Configuration)."
+        elseif (-not $sameClass) {
+            $result.Problem = "The policy '$($candidates[0].Name)' is $($candidates[0].Class)-only, but this entry is under $($item.Configuration)."
+        }
+        elseif ($type -in 'DELETE', 'DELETEALLVALUES', 'CLEAR') {
+            $result.Known = $true
+            $result.PolicyName = $sameClass[0].Name
+            $result.Setting = 'Not configured (value removed)'
+        }
+        elseif (-not $sameType) {
+            $wanted = @($sameClass | ForEach-Object { $_.Types.Keys }) | Sort-Object -Unique
+            $result.Problem = "The policy '$($sameClass[0].Name)' writes $($wanted -join ' or '), not $type."
+        }
+        elseif (-not $match) {
+            $allowed = @($sameType | ForEach-Object { $_.States.Keys }) | Sort-Object -Unique
+            $range = $sameType | Where-Object { $null -ne $_.Min -or $null -ne $_.Max } | Select-Object -First 1
+            $defined = $(if ($allowed) { $allowed -join ', ' } elseif ($range) { "$($range.Min) to $($range.Max)" })
+            $result.Problem = "The policy '$($sameType[0].Name)' does not define the value '$data' (defined: $defined)."
+        }
+        elseif ($match.Kind -eq 'List') {
+            $known = @($KnownList | Where-Object { $_.Key -eq $item.Key }) | Select-Object -First 1
+            if (-not $known) {
+                $result.Known = $true
+                $result.PolicyName = $match.Name
+                $result.Setting = "$($item.ValueName) = $shownData"
             }
-            elseif (-not $match) {
-                $allowed = @($sameClass | ForEach-Object { $_.States.Keys }) | Sort-Object -Unique
-                $result.Problem = "The policy '$($sameClass[0].Name)' does not define the value '$data' (defined: $($allowed -join ', '))."
+            elseif (-not $known.Names.ContainsKey($item.ValueName)) {
+                $result.Problem = "'$($item.ValueName)' is not a known row of the policy '$($match.Name)'."
+            }
+            elseif (-not $known.Data.ContainsKey($data)) {
+                $result.Problem = "The policy '$($match.Name)' does not define the value '$data' (defined: $(($known.Data.Keys | Sort-Object) -join ', '))."
             }
             else {
                 $result.Known = $true
                 $result.PolicyName = $match.Name
-                $result.Source = $match.File
-                $state = $(if ($match.States.ContainsKey("$data")) { $match.States["$data"] } else { $data })
-                $result.Setting = $(
-                    if ($match.AnyName) { "$($e.Value) = $data" }
-                    elseif ($match.Kind -eq 'Element') { "$($match.Element): $state" }
-                    else { $state }
-                )
+                $result.Setting = "$($known.Names[$item.ValueName]): $($known.Data[$data])"
             }
+        }
+        else {
+            $result.Known = $true
+            $result.PolicyName = $match.Name
+            $state = $(if ($match.States.ContainsKey($data)) { $match.States[$data] } else { $shownData })
+            $result.Setting = $(if ($match.Kind -eq 'Element') { "$($match.Element): $state" } else { $state })
         }
         [pscustomobject]$result
     }
@@ -240,16 +301,19 @@ function ConvertTo-OverlayReport {
     $lines = @(
         '# Overlay report'
         ''
-        'Generated from `Overlay/Machine.txt` and `Overlay/User.txt` by `tools/Test-Overlay.ps1`. Do not edit by hand.'
+        'What the Overlay sets, in the words of Microsoft''s policy definitions. Generated by `tools/Test-Overlay.ps1`; do not edit by hand.'
         ''
     )
     if ($DefinitionDescription) { $lines += @("Policy names come from $DefinitionDescription.", '') }
-    foreach ($group in ($Result | Group-Object Configuration | Sort-Object Name)) {
-        $lines += @("## $($group.Name) policy", '', '| Policy | Setting | Registry value |', '| --- | --- | --- |')
-        foreach ($r in $group.Group) {
-            $name = $(if ($r.Known) { $r.PolicyName } else { "**UNKNOWN**: $($r.Problem)" })
-            $registry = '`{0}!{1}` = `{2}`' -f $r.Key, $r.Value, $r.Action
-            $lines += '| {0} | {1} | {2} |' -f (& $escape $name), (& $escape $r.Setting), (& $escape $registry)
+    foreach ($configuration in 'Computer', 'User') {
+        $group = @($Result | Where-Object { $_.Configuration -eq $configuration })
+        if (-not $group) { continue }
+        $lines += @("## $configuration policy", '', '| Policy | Setting | Registry value |', '| --- | --- | --- |')
+        foreach ($row in $group) {
+            $name = $(if ($row.Known) { $row.PolicyName } else { "**UNKNOWN**: $($row.Problem)" })
+            if ($row.Note) { $name = "$name ($($row.Note.TrimEnd('.')))" }
+            $registry = '`{0}!{1}` = `{2}`' -f $row.Key, $row.ValueName, $row.Action
+            $lines += '| {0} | {1} | {2} |' -f (& $escape $name), (& $escape $row.Setting), (& $escape $registry)
         }
         $lines += ''
     }

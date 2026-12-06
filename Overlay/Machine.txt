@@ -66,6 +66,8 @@ HideRecommendedPersonalizedSites
 DWORD:1
 
 ; Turn off account-based insights, recent, favorite, and recommended files in File Explorer: Enabled
+; (The 26H2 templates rename this policy "Show files based on your account and cloud provider activity"
+; but still write 1 to this Disable... value. To be confirmed on the test install.)
 Computer
 Software\Policies\Microsoft\Windows\Explorer
 DisableGraphRecentItems
@@ -91,7 +93,7 @@ Software\Policies\Microsoft\Windows\Windows Search
 EnableDynamicContentInWSB
 DWORD:0
 
-; Allow Cloud Search: Disabled
+; Allow Cloud Search: Enabled, with the option "Disable Cloud Search"
 Computer
 Software\Policies\Microsoft\Windows\Windows Search
 AllowCloudSearch

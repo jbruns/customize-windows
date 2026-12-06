@@ -4,7 +4,8 @@
 
 .DESCRIPTION
     Fails (exit code 1) when an Overlay entry sets a registry value that no policy definition knows,
-    or sets a machine-only policy under User (or the reverse). It never changes the Overlay.
+    sets it under the wrong one of Computer and User, with the wrong registry type, or to a value
+    the policy does not define. It never changes the Overlay.
 
     -PolicyDefinitionsPath is a folder of .admx files with an en-US subfolder of .adml files, as
     written by tools/Get-PolicyDefinitions.ps1.
@@ -26,7 +27,7 @@ Import-Module (Join-Path $PSScriptRoot "OverlayTools.psm1") -Force
 $Config = Import-PowerShellDataFile -LiteralPath (Join-Path $PSScriptRoot "PolicyDefinitions.psd1")
 $Definitions = Read-PolicyDefinition -Path $PolicyDefinitionsPath
 $Entries = @("Machine.txt", "User.txt" | ForEach-Object { Read-OverlayFile -Path (Join-Path $OverlayPath $_) })
-$Results = @(Test-OverlayEntry -Entry $Entries -Definition $Definitions -Exception $Config.Exceptions)
+$Results = @(Test-OverlayEntry -Entry $Entries -Definition $Definitions -Exception $Config.Exceptions -KnownList $Config.KnownLists)
 
 If ($ReportPath) {
     $Report = ConvertTo-OverlayReport -Result $Results -DefinitionDescription $Config.Description
@@ -36,7 +37,7 @@ If ($ReportPath) {
 
 $Unknown = @($Results | Where-Object { -Not $_.Known })
 foreach ($Problem in $Unknown) {
-    Write-Host ("{0}: {1}!{2} = {3}`n    {4}" -f $Problem.Configuration, $Problem.Key, $Problem.Value, $Problem.Action, $Problem.Problem)
+    Write-Host ("{0}: {1}!{2} = {3}`n    {4}" -f $Problem.Configuration, $Problem.Key, $Problem.ValueName, $Problem.Action, $Problem.Problem)
 }
 Write-Host ("{0} Overlay entries checked against {1} defined registry values; {2} not recognised." -f $Results.Count, $Definitions.Count, $Unknown.Count)
 If ($Unknown) { exit 1 }
