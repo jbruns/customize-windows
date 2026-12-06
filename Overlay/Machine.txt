@@ -693,19 +693,19 @@ Software\Policies\Microsoft\Windows\Appx\RemoveDefaultMicrosoftStorePackages\Mic
 RemovePackage
 DWORD:1
 
-; Kept:
-
 ; Microsoft Teams
 Computer
 Software\Policies\Microsoft\Windows\Appx\RemoveDefaultMicrosoftStorePackages\MSTeams_8wekyb3d8bbwe
 RemovePackage
-DWORD:0
+DWORD:1
 
 ; Microsoft To Do
 Computer
 Software\Policies\Microsoft\Windows\Appx\RemoveDefaultMicrosoftStorePackages\Microsoft.Todos_8wekyb3d8bbwe
 RemovePackage
-DWORD:0
+DWORD:1
+
+; Kept:
 
 ; Snipping Tool
 Computer
