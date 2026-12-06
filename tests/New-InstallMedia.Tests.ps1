@@ -26,7 +26,7 @@ Describe 'New-InstallMedia.ps1 -StagingFolder' {
     }
 
     It 'puts <_> where the first-logon flow looks for it' -ForEach @(
-        'FirstLogon.ps1', 'Customize-Windows.ps1', 'Install-SWL.ps1', 'LGPO.exe', 'machine.psd1', 'Overlay/Machine.txt', 'Overlay/User.txt', 'Overlay/Windows11.txt', 'Overlay/Windows10.txt'
+        'FirstLogon.ps1', 'Customize-Windows.ps1', 'Install-Loadout.ps1', 'LoadoutTools.psm1', 'Loadout.psd1', 'LGPO.exe', 'machine.psd1', 'Overlay/Machine.txt', 'Overlay/User.txt', 'Overlay/Windows11.txt', 'Overlay/Windows10.txt'
     ) {
         Join-Path $script:Payload $_ | Should -Exist
     }

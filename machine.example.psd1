@@ -11,4 +11,10 @@
 
     # Optional. Leave it out to skip activation.
     # ProductKey = 'XXXXX-XXXXX-XXXXX-XXXXX-XXXXX'
+
+    # Optional. Which groups of the Loadout (Loadout.psd1) this machine gets. Leave it out for all of them.
+    # LoadoutGroups = 'Productivity', 'Development', 'Communication', 'Media', 'Games', 'Making', 'Personalisation'
+
+    # Optional. Loadout packages this machine does not get, by winget identifier.
+    # LoadoutSkip = 'Valve.Steam', 'GOG.Galaxy'
 }
