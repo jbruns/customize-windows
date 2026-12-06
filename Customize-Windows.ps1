@@ -9,7 +9,7 @@ param (
     # Directory holding the Overlay as LGPO text files (Machine.txt and User.txt).
     $OverlayPath = (Join-Path $PSScriptRoot "Overlay"),
 
-    # Array of Windows Optional Features to enable. 
+    # Array of Windows Optional Features to enable.
     # There is an additional check for Hyper-V to ensure the machine is not a VM, so if you want nested virt, no-op that check below.
     $FeaturesToEnable = @(
         "Microsoft-Windows-Subsystem-Linux",
