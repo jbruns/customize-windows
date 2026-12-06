@@ -46,8 +46,8 @@ function Get-LoadoutPlan {
 
     .OUTPUTS
         One object per entry, in Loadout order. Action is Install, Upgrade, Present (nothing to do) or
-        Skip (left out on purpose); Reason says why for the last two. Pass is Elevated or User for the
-        entries that will be acted on.
+        Skip (left out on purpose); Reason says why for the last two. Pass is Elevated or Normal for the
+
     #>
     param(
         [Parameter(Mandatory = $true)][object[]]$Loadout,
@@ -96,7 +96,7 @@ function Get-LoadoutPlan {
         $override = $AllowHashMismatch -contains $entry.Id
         $pass = $null
         if ($action -eq 'Install' -or $action -eq 'Upgrade') {
-            $pass = if ($entry.Scope -eq 'User' -or $override) { 'User' } else { 'Elevated' }
+            $pass = if ($entry.Scope -eq 'User' -or $override) { 'Normal' } else { 'Elevated' }
         }
 
         [pscustomobject]@{

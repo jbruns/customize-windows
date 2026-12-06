@@ -9,7 +9,7 @@
       2. runs Customize-Windows.ps1, which applies the Overlay before anything else;
       3. offers to restart.
 
-    The rest of Provisioning (Install-Loadout.ps1) is not run here.
+    The rest of Provisioning (Install-Loadout.ps1) and Personalisation are not run here.
 #>
 [CmdletBinding()]
 param (

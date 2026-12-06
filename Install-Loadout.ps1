@@ -84,13 +84,16 @@ function Test-HostReachable {
 # Makes winget and its PowerShell module usable, or throws saying what is in the way.
 function Initialize-WinGet {
     [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
-    foreach ($HostName in "www.powershellgallery.com", "cdn.winget.microsoft.com") {
+    $ModuleMissing = -Not(Get-Module -ListAvailable -Name $WinGetModule)
+    # The Gallery is only needed the first time, to fetch the module.
+    $Hosts = @("cdn.winget.microsoft.com") + @(If ($ModuleMissing) { "www.powershellgallery.com" })
+    foreach ($HostName in $Hosts) {
         If (-Not(Test-HostReachable $HostName)) {
             throw "Cannot reach $HostName. Connect this machine to the internet and run again."
         }
     }
 
-    If (-Not(Get-Module -ListAvailable -Name $WinGetModule)) {
+    If ($ModuleMissing) {
         Write-Host "Fetching the $WinGetModule module from the PowerShell Gallery..."
         If (-Not(Get-PackageProvider -ListAvailable -Name NuGet -ErrorAction SilentlyContinue | Where-Object { $_.Version -ge [version]"2.8.5.201" })) {
             Install-PackageProvider -Name NuGet -MinimumVersion 2.8.5.201 -Scope CurrentUser -Force | Out-Null
@@ -147,6 +150,7 @@ function Get-HashMismatchEvidence {
     }
     Catch { Write-Verbose "No version for ${Id}: $($_.Exception.Message)" }
     If ($Detail.ExpectedHash) {
+        # The module does not expose an installer's address, so this one read-only question goes to winget.exe.
         Try {
             $Show = @(& winget.exe show --id $Id --exact --source winget --accept-source-agreements --disable-interactivity 2>$null)
             $Evidence.Url = [string](Get-InstallerUrl -ShowOutput $Show -ExpectedHash $Detail.ExpectedHash)
@@ -226,6 +230,12 @@ function Invoke-WinGet {
     }
 }
 
+# One line of the final report.
+function Get-ReportRow {
+    param($Step, [string]$Outcome, [string]$Reason, [bool]$NeedsRestart = $false, $Evidence = $null)
+    [pscustomobject]@{ Id = $Step.Id; Outcome = $Outcome; Reason = $Reason; NeedsRestart = $NeedsRestart; Note = $Step.Note; Evidence = $Evidence }
+}
+
 # Carries out one planned step, trying once more after a transient failure, and returns what to report.
 function Invoke-LoadoutStep {
     param($Step)
@@ -247,14 +257,8 @@ function Invoke-LoadoutStep {
     If ($Outcome.HashMismatch) {
         $Evidence = Get-HashMismatchEvidence -Id $Step.Id -PackageLog $PackageLog
     }
-    If ($Step.AllowHashMismatch -and $Outcome.Outcome -eq "Failed") {
-        $Reason += " The hash override did not get it installed. If this package can only install with winget itself elevated, the override is not possible: wait for its manifest to be corrected."
-    }
     Write-Host "  $($Outcome.Outcome). $Reason"
-    [pscustomobject]@{
-        Id = $Step.Id; Outcome = $Outcome.Outcome; Reason = $Reason; NeedsRestart = $Outcome.NeedsRestart
-        Note = $Step.Note; Evidence = $Evidence
-    }
+    Get-ReportRow -Step $Step -Outcome $Outcome.Outcome -Reason $Reason -NeedsRestart $Outcome.NeedsRestart -Evidence $Evidence
 }
 
 # Whether winget's admin setting that permits a hash override is on. Unknown counts as off, the default.
@@ -290,7 +294,8 @@ function Invoke-ElevatedPass {
     }
 }
 
-# Starts the elevated pass and returns its report, or nothing if elevation was declined or it did not finish.
+# Starts the elevated pass. Started says whether elevation was granted; Report is what the pass wrote,
+# or nothing if it was declined or its window was closed before it finished.
 function Request-ElevatedPass {
     param([object[]]$Step = @(), [string]$Setting = "")
 
@@ -304,16 +309,18 @@ function Request-ElevatedPass {
         "-ElevatedPlanFile", "`"$PlanFile`"", "-ElevatedResultFile", "`"$ResultFile`"", "-TimeoutMinutes", "$TimeoutMinutes"
     )
     If ($Setting) { $Arguments += "-HashOverrideSetting", $Setting }
+    $Pass = @{ Started = $false; Report = $null }
     Try {
         Start-Process -FilePath "powershell.exe" -Verb RunAs -ArgumentList $Arguments -Wait -ErrorAction Stop
+        $Pass.Started = $true
         If (Test-Path -LiteralPath $ResultFile) {
-            return Get-Content -LiteralPath $ResultFile -Raw | ConvertFrom-Json
+            $Pass.Report = Get-Content -LiteralPath $ResultFile -Raw | ConvertFrom-Json
         }
     }
     Catch {
         Write-Warning "The elevated pass did not start: $($_.Exception.Message)"
     }
-    return $null
+    $Pass
 }
 
 function Show-Plan {
@@ -332,7 +339,8 @@ function Show-Summary {
     param([object[]]$Row)
 
     Write-Host ""
-    $Row | Format-Table -Property @{ Label = "Package"; Expression = { $_.Id } }, Outcome, Reason -AutoSize -Wrap | Out-String | Write-Host
+    $Row | Format-Table -AutoSize -Wrap -Property @{ Label = "Package"; Expression = { $_.Id } },
+    @{ Label = "Outcome"; Expression = { If ($_.NeedsRestart) { "$($_.Outcome), needs restart" } Else { $_.Outcome } } }, Reason | Out-String | Write-Host
 
     foreach ($Mismatch in @($Row | Where-Object { $_.Evidence })) {
         $Evidence = $Mismatch.Evidence
@@ -409,29 +417,41 @@ Try {
     $Elevated = @($ToDo | Where-Object { $_.Pass -eq "Elevated" })
     $Override = @($ToDo | Where-Object { $_.AllowHashMismatch })
     $RestoreSetting = $false
+    # Why a hash override cannot work in this run, if it cannot.
+    $OverrideBlocked = ""
 
     If ($Elevated -or $Override) {
         Write-Host "Starting the elevated pass. Approve the prompt; nothing more is asked after that."
         $Setting = If ($Override) { "Enable" } Else { "" }
-        $Report = Request-ElevatedPass -Step $Elevated -Setting $Setting
+        $Pass = Request-ElevatedPass -Step $Elevated -Setting $Setting
+        $Report = $Pass.Report
         If ($Report) {
             foreach ($Result in @($Report.Results)) { $Results[$Result.Id] = $Result }
-            $RestoreSetting = $Override -and -Not($Report.SettingWasOn)
-            If ($Report.SettingError) { Write-Warning "winget's hash override setting could not be turned on: $($Report.SettingError)" }
+            If ($Report.SettingError) { $OverrideBlocked = "winget's hash override setting could not be turned on: $($Report.SettingError)" }
         }
+        ElseIf ($Pass.Started) { $OverrideBlocked = "the elevated pass did not finish, so winget's hash override setting may not be on." }
+        Else { $OverrideBlocked = "elevation was declined, so winget's hash override setting was not turned on." }
+
+        # A pass that started but left no report may have turned the setting on, so that case restores it too.
+        $LeftAsFound = $Report -and ($Report.SettingWasOn -or $Report.SettingError)
+        $RestoreSetting = $Override -and $Pass.Started -and -Not($LeftAsFound)
+
+        $Missing = If ($Pass.Started) { "The elevated pass did not finish." } Else { "Elevation was declined." }
         foreach ($Step in $Elevated) {
             If (-Not($Results.ContainsKey($Step.Id))) {
-                $Results[$Step.Id] = [pscustomobject]@{
-                    Id = $Step.Id; Outcome = "Failed"; Reason = "Elevation was declined, or the elevated pass did not finish."
-                    NeedsRestart = $false; Note = $Step.Note; Evidence = $null
-                }
+                $Results[$Step.Id] = Get-ReportRow -Step $Step -Outcome "Failed" -Reason $Missing
             }
         }
     }
 
     Try {
-        foreach ($Step in @($ToDo | Where-Object { $_.Pass -eq "User" })) {
-            $Results[$Step.Id] = Invoke-LoadoutStep -Step $Step
+        foreach ($Step in @($ToDo | Where-Object { $_.Pass -eq "Normal" })) {
+            $Row = Invoke-LoadoutStep -Step $Step
+            If ($Step.AllowHashMismatch -and $Row.Outcome -eq "Failed") {
+                $Row.Reason += If ($OverrideBlocked) { " The hash override could not be used: $OverrideBlocked" }
+                Else { " The hash override did not get it installed. If this package can only install with winget itself elevated, the override is not possible: wait for its manifest to be corrected." }
+            }
+            $Results[$Step.Id] = $Row
         }
     }
     Finally {
@@ -448,7 +468,7 @@ Try {
             If ($Results.ContainsKey($_.Id)) { $Results[$_.Id] }
             Else {
                 $Outcome = If ($_.Action -eq "Skip") { "Skipped" } Else { "Present" }
-                [pscustomobject]@{ Id = $_.Id; Outcome = $Outcome; Reason = $_.Reason; NeedsRestart = $false; Note = $_.Note; Evidence = $null }
+                Get-ReportRow -Step $_ -Outcome $Outcome -Reason $_.Reason
             }
         })
     Show-Summary $Rows

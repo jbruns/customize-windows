@@ -91,7 +91,7 @@ Describe 'Get-LoadoutPlan' {
 
     It 'puts machine-scope packages in the elevated pass and user-scope ones in the normal pass' {
         (Get-Step 'Tools.Archiver').Pass | Should -Be 'Elevated'
-        (Get-Step 'Chat.Client').Pass | Should -Be 'User'
+        (Get-Step 'Chat.Client').Pass | Should -Be 'Normal'
     }
 
     It 'leaves alone what is already present, whatever the casing winget reports' {
@@ -144,7 +144,7 @@ Describe 'Get-LoadoutPlan' {
     It 'installs a package named for a hash override from the normal pass, with the check off for it alone' {
         $with = @{ AllowHashMismatch = @('tools.archiver') }
         $named = Get-Step 'Tools.Archiver' $with
-        $named.Pass | Should -Be 'User'
+        $named.Pass | Should -Be 'Normal'
         $named.AllowHashMismatch | Should -BeTrue
         $other = Get-Step 'Shell.Patcher' $with
         $other.Pass | Should -Be 'Elevated'
