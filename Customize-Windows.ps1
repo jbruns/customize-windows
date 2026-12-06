@@ -1,4 +1,7 @@
 param (
+    # Run on an edition other than Enterprise. Many Overlay policies are ignored there (see docs/adr/0002).
+    [switch]$AllowUnsupportedEdition,
+
     # Windows product key. If not specified, product key will not be changed.
     $ProductKey,
 
@@ -10,7 +13,7 @@ param (
     $OverlayPath = (Join-Path $PSScriptRoot "Overlay"),
 
     # Array of Windows Optional Features to enable.
-    # There is an additional check for Hyper-V to ensure the machine is not a VM, so if you want nested virt, no-op that check below.
+    # Features whose names start with Microsoft-Hyper-V are skipped on virtual machines.
     $FeaturesToEnable = @(
         "Microsoft-Windows-Subsystem-Linux",
         "Microsoft-Hyper-V-Tools-All",
@@ -95,6 +98,15 @@ If ($ComputerInfo.OsName -like "*Windows Server*") {
     Write-Error "This script does not support Windows Server." -ErrorAction Stop
 }
 
+If (($ComputerInfo.OsName -notlike "*Enterprise*") -and -Not($AllowUnsupportedEdition)) {
+    Write-Error "This is '$($ComputerInfo.OsName)'. Only Enterprise editions are supported: other editions ignore many of the Overlay's policies, so the machine would not end up Quiet. Use -AllowUnsupportedEdition to run anyway." -ErrorAction Stop
+}
+
+$Identity = [Security.Principal.WindowsIdentity]::GetCurrent()
+If (-Not((New-Object Security.Principal.WindowsPrincipal $Identity).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator))) {
+    Write-Error "This script must be run from an elevated PowerShell window." -ErrorAction Stop
+}
+
 # The Overlay's app removal policy exists from Windows 11 24H2 (build 26100). Older Windows removes apps here instead.
 $HasAppRemovalPolicy = [int]$ComputerInfo.OsBuildNumber -ge 26100
 
@@ -147,76 +159,109 @@ ElseIf (-Not(Test-Path $LGPOExe)) {
     Write-Error "Cannot find LGPO.exe at $LGPOExe." -ErrorAction Stop
 }
 
+# The Overlay goes on first and in one LGPO call, so a failure anywhere else cannot leave it half applied.
 Write-Host "Applying the Overlay."
-foreach ($OverlayFile in $OverlayFiles) {
-    & $LGPOExe /v /t $OverlayFile
-    If ($LASTEXITCODE -ne 0) {
-        Write-Error "LGPO.exe failed to apply $OverlayFile (exit code $LASTEXITCODE)." -ErrorAction Stop
+$CombinedOverlay = Join-Path $env:TEMP "customize-windows-Overlay.txt"
+Get-Content -LiteralPath $OverlayFiles | Set-Content -LiteralPath $CombinedOverlay -Encoding Ascii
+# Start-Process, so LGPO's progress messages on stderr are never turned into PowerShell errors.
+$LGPOExitCode = (Start-Process -FilePath $LGPOExe -ArgumentList "/v /t `"$CombinedOverlay`"" -Wait -PassThru -NoNewWindow).ExitCode
+Remove-Item -LiteralPath $CombinedOverlay -ErrorAction SilentlyContinue
+If ($LGPOExitCode -ne 0) {
+    Write-Error "LGPO.exe failed to apply the Overlay (exit code $LGPOExitCode). Nothing else was changed." -ErrorAction Stop
+}
+
+# Every later step runs on its own: one failing is reported at the end and does not stop the others.
+$FailedSteps = @()
+function Invoke-Step {
+    param([string]$Name, [scriptblock]$Action)
+    Write-Host $Name
+    Try {
+        $ErrorActionPreference = "Stop"
+        & $Action
+    }
+    Catch {
+        Write-Warning "Failed: $Name $($_.Exception.Message)"
+        $script:FailedSteps += $Name
     }
 }
 
-Write-Host "Disabling uneccessary services."
 foreach ($ServiceName in $ServicesToDisable) {
-    Set-Service -Name $ServiceName -StartupType Disabled
+    # Not every Windows release has every service.
+    If (Get-Service -Name $ServiceName -ErrorAction SilentlyContinue) {
+        Invoke-Step "Disabling service $ServiceName." {
+            Set-Service -Name $ServiceName -StartupType Disabled
+        }
+    }
+}
+
+Invoke-Step "Uninstalling OneDrive." {
+    $OneDriveSetup = @("$env:SystemRoot\System32\OneDriveSetup.exe", "$env:SystemRoot\SysWOW64\OneDriveSetup.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
+    If ($OneDriveSetup) {
+        Start-Process -FilePath $OneDriveSetup -ArgumentList "/Uninstall" -Wait
+    }
 }
 
 If ($ProductKey) {
-    Write-Host "Applying product key and activating Windows."
-    $ComputerName = Get-Content Env:COMPUTERNAME
-    $SoftwareLicensingService = Get-WmiObject -Query "Select * From SoftwareLicensingService" -ComputerName $ComputerName
-    $SoftwareLicensingService.InstallProductKey($ProductKey)
-    $SoftwareLicensingService.RefreshLicenseStatus()
+    Invoke-Step "Applying product key and activating Windows." {
+        $SoftwareLicensingService = Get-CimInstance -ClassName SoftwareLicensingService
+        Invoke-CimMethod -InputObject $SoftwareLicensingService -MethodName InstallProductKey -Arguments @{ ProductKey = $ProductKey } | Out-Null
+        Invoke-CimMethod -InputObject $SoftwareLicensingService -MethodName RefreshLicenseStatus | Out-Null
+        # Activation needs the network, which a fresh install may not have yet. Windows retries by itself.
+        Try {
+            Get-CimInstance -ClassName SoftwareLicensingProduct -Filter "ApplicationID='55c92734-d682-4d71-983e-d6ec3f16059f' AND PartialProductKey IS NOT NULL" |
+                ForEach-Object { Invoke-CimMethod -InputObject $_ -MethodName Activate | Out-Null }
+        }
+        Catch {
+            Write-Host "Could not activate now; Windows will activate itself when it is next online."
+        }
+    }
 }
 
-Write-Host "Enabling additional Windows features."
 foreach ($FeatureName in $FeaturesToEnable) {
-    Enable-WindowsOptionalFeature -Online -FeatureName $FeatureName -NoRestart
-    # If it's Hyper-V, then also check to see if this is a physical machine.
-    If (($FeatureName -eq "Microsoft-Hyper-V") -and ($MachineType -eq "Physical")) {
-        Enable-WindowsOptionalFeature -Online -FeatureName $FeatureName -All -NoRestart
+    # Hyper-V features go on physical machines only.
+    If (($FeatureName -like "Microsoft-Hyper-V*") -and ($MachineType -ne "Physical")) {
+        Write-Host "Skipping Windows feature $FeatureName on a virtual machine."
+        Continue
+    }
+    Invoke-Step "Enabling Windows feature $FeatureName." {
+        Enable-WindowsOptionalFeature -Online -FeatureName $FeatureName -All -NoRestart | Out-Null
     }
 }
 
 If (-Not($HasAppRemovalPolicy)) {
-    Write-Host "Removing AppX packages."
     ForEach ($App in $AppsToRemove) {
-        $PackageFullName = (Get-AppxPackage $App).PackageFullName
-        $ProvPackageFullName = (Get-AppxProvisionedPackage -Online | Where-Object {$_.DisplayName -eq $App}).PackageName
-        If ($PackageFullName) {
-            Write-Host "Removing Package: $App"
-            Remove-AppxPackage -package $PackageFullName
-        }
-        Else {
-            Write-Host "Unable to find package: $App"
-        }
-        If ($ProvPackageFullName) {
-            Write-Host "Removing Provisioned Package: $ProvPackageFullName"
-            Remove-AppxProvisionedPackage -online -packagename $ProvPackageFullName
-        }
-        Else {
-            Write-Host "Unable to find provisioned package: $App"
+        Invoke-Step "Removing app $App." {
+            $PackageFullName = (Get-AppxPackage $App).PackageFullName
+            $ProvPackageFullName = (Get-AppxProvisionedPackage -Online | Where-Object {$_.DisplayName -eq $App}).PackageName
+            If ($PackageFullName) {
+                Remove-AppxPackage -Package $PackageFullName
+            }
+            If ($ProvPackageFullName) {
+                Remove-AppxProvisionedPackage -Online -PackageName $ProvPackageFullName | Out-Null
+            }
         }
     }
 }
 Else {
-    # The Overlay turns Recall off by policy; also remove its optional feature where Windows offers one.
-    # The lookup throws on machines where the feature does not exist.
-    $Recall = $null
-    Try {
-        $Recall = Get-WindowsOptionalFeature -Online -FeatureName "Recall" -ErrorAction Stop
-    }
-    Catch {
-        Write-Verbose "No Recall feature on this machine."
-    }
-    If ($Recall -and ($Recall.State -ne "DisabledWithPayloadRemoved")) {
-        Write-Host "Removing the Recall feature."
-        Disable-WindowsOptionalFeature -Online -FeatureName "Recall" -Remove -NoRestart
+    Invoke-Step "Removing the Recall feature, if present." {
+        # The Overlay turns Recall off by policy; also remove its optional feature where Windows offers one.
+        # The lookup throws on machines where the feature does not exist.
+        $Recall = $null
+        Try {
+            $Recall = Get-WindowsOptionalFeature -Online -FeatureName "Recall" -ErrorAction Stop
+        }
+        Catch {
+            Write-Verbose "No Recall feature on this machine."
+        }
+        If ($Recall -and ($Recall.State -ne "DisabledWithPayloadRemoved")) {
+            Disable-WindowsOptionalFeature -Online -FeatureName "Recall" -Remove -NoRestart
+        }
     }
     Write-Host "Apps are removed by policy at the next sign-in."
 }
 
-$OneDriveSetup = @("$env:SystemRoot\System32\OneDriveSetup.exe", "$env:SystemRoot\SysWOW64\OneDriveSetup.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
-If ($OneDriveSetup) {
-    Write-Host "Uninstalling OneDrive."
-    & $OneDriveSetup /Uninstall
+If ($FailedSteps) {
+    Write-Warning "The Overlay was applied, but these steps failed: $($FailedSteps -join '; ')"
+    exit 1
 }
+exit 0

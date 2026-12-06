@@ -1,0 +1,8 @@
+# Per-machine values and generated answer files hold names and keys; they stay off GitHub.
+machine.psd1
+/autounattend.xml
+
+# Downloaded by Customize-Windows.ps1.
+LGPO.zip
+LGPO_*/
+LGPO.exe
