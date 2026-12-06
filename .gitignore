@@ -1,8 +1,9 @@
 # Per-machine values and generated answer files hold names and keys; they stay off GitHub.
 machine.psd1
 autounattend.xml
-# Staging folders written by New-InstallMedia.ps1.
+# Staging folders written by New-InstallMedia.ps1, and ISOs made from them.
 customize-windows/
+*.iso
 
 # Downloaded by Customize-Windows.ps1.
 LGPO.zip
