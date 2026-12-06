@@ -17,12 +17,20 @@ The state of a machine with no Annoyances. Quiet is the goal of this project; it
 _Avoid_: Debloated, optimised, tweaked
 
 **Personalisation**:
-The owner's taste in how the shell looks and behaves (taskbar, menus, Explorer). Not an Annoyance, and not part of Quiet.
+The owner's taste in how the shell looks and behaves (taskbar, menus, Explorer). Not an Annoyance, and not part of Quiet. Software that serves it can be in the Loadout; the project installs it and does nothing more.
 _Avoid_: Tweaks, customisation
 
 **Provisioning**:
-Making a Quiet machine useful to its owner: activation, optional features, software loadout. Part of the install procedure but separate from Quiet.
-_Avoid_: Setup, loadout
+Making a Quiet machine useful to its owner: activation, optional features, and installing the Loadout. Part of the install procedure but separate from Quiet.
+_Avoid_: Setup
+
+**Loadout**:
+The declared set of software a machine should have. It is the owner's choice: Stable and Supported mechanism govern what the project does to Windows, not what the Loadout contains.
+_Avoid_: SWL, software list, manifest
+
+**Shell patcher**:
+Software that changes the shell by modifying Explorer's undocumented internals. Allowed in the Loadout, marked as such there, and the first thing to remove when a Windows update misbehaves.
+_Avoid_: Shell replacement, tweaker
 
 **Stable**:
 A machine that still installs security updates automatically, keeps the protections Windows ships with turned on, and returns to Windows' defaults when the Overlay is removed. Quiet is never bought at the cost of Stable.
