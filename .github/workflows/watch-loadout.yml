@@ -1,0 +1,31 @@
+name: Watch the Loadout
+
+on:
+  schedule:
+    - cron: "43 6 * * 1"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Print the issue instead of opening it
+        type: boolean
+        default: false
+
+# It opens issues and nothing else: it cannot write to the repository, so it cannot change the Loadout.
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  watch:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check that every Loadout package is still in winget
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          if ($env:DRY_RUN -eq 'true') { ./tools/Watch-Loadout.ps1 -DryRun }
+          else { ./tools/Watch-Loadout.ps1 }
