@@ -1,6 +1,7 @@
 <#
 .SYNOPSIS
-    Checks that every package in the Loadout still exists in winget, and opens an issue naming the ones that do not.
+    Checks that every package in the Loadout, and the package Office is installed through, still exists
+    in winget, and opens an issue naming the ones that do not.
 
 .DESCRIPTION
     A package can leave winget's community repository without warning, and the Loadout installer then
@@ -49,10 +50,11 @@ $GetStatus = {
     }
 }
 
-$Ids = @((Read-Loadout -Path $LoadoutPath).Id)
+# Office is not in the Loadout, but Install-Office.ps1 gets the Office Deployment Tool through this package.
+$Ids = @((Read-Loadout -Path $LoadoutPath).Id) + "Microsoft.Office"
 $Missing = @(Find-MissingLoadoutPackage -Id $Ids -GetStatus $GetStatus)
 If (-Not($Missing)) {
-    Write-Host "All $($Ids.Count) Loadout packages are in winget."
+    Write-Host "All $($Ids.Count) packages are in winget."
     exit 0
 }
 

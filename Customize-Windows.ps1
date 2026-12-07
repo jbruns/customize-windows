@@ -9,8 +9,11 @@ param (
     # If not specified, this script will attempt to download LGPO.zip from Microsoft.
     $LGPOExe,
 
-    # Directory holding the Overlay as LGPO text files (Machine.txt, User.txt, and one file per Windows version).
+    # Directory holding the Overlay as LGPO text files (Machine.txt, User.txt, one file per Windows version, and Office.txt).
     $OverlayPath = (Join-Path $PSScriptRoot "Overlay"),
+
+    # Per-machine values; only the Office block is read here. With one, the Office part of the Overlay is applied too.
+    $MachineFile = (Join-Path $PSScriptRoot "machine.psd1"),
 
     # Array of Windows Optional Features to enable.
     # Features whose names start with Microsoft-Hyper-V are skipped on virtual machines.
@@ -94,8 +97,8 @@ function Get-OsOverlayFileName {
     If ($BuildNumber -ge 22000) { "Windows11.txt" } Else { "Windows10.txt" }
 }
 
-# All of them must be there, though only three are applied.
-foreach ($OverlayFile in (@("Machine.txt", "User.txt", "Windows11.txt", "Windows10.txt") | ForEach-Object { Join-Path $OverlayPath $_ })) {
+# All of them must be there, though not all are applied.
+foreach ($OverlayFile in (@("Machine.txt", "User.txt", "Windows11.txt", "Windows10.txt", "Office.txt") | ForEach-Object { Join-Path $OverlayPath $_ })) {
     If (-Not(Test-Path $OverlayFile)) {
         Write-Error "Cannot find Overlay file at $OverlayFile. The directory can be overridden using the -OverlayPath parameter." -ErrorAction Stop
     }
@@ -117,6 +120,23 @@ If (-Not((New-Object Security.Principal.WindowsPrincipal $Identity).IsInRole([Se
 }
 
 $OverlayFiles = @("Machine.txt", "User.txt", (Get-OsOverlayFileName -BuildNumber $ComputerInfo.OsBuildNumber)) | ForEach-Object { Join-Path $OverlayPath $_ }
+
+# Office's part of the Overlay goes on machines whose machine file asks for Office, before Office is
+# installed, so its first launch is already Quiet. A mistake in the Office block must not keep the rest
+# of the Overlay off the machine: it is reported at the end instead.
+$OfficeOverlayLines = @()
+$OfficeProblem = ""
+If (Test-Path -LiteralPath $MachineFile) {
+    Try {
+        Import-Module (Join-Path $PSScriptRoot "OfficeTools.psm1") -Force
+        $Office = Read-OfficeSetting -Machine (Import-PowerShellDataFile -LiteralPath $MachineFile)
+        $OfficeOverlayLines = @(Get-OfficeOverlayLine -Setting $Office -OverlayPath $OverlayPath)
+    }
+    Catch {
+        $OfficeProblem = "Reading the Office block of $MachineFile, so Office's part of the Overlay was not applied: $($_.Exception.Message)"
+        Write-Warning $OfficeProblem
+    }
+}
 
 # The Overlay's app removal policy exists from Windows 11 24H2 (build 26100). Older Windows removes apps here instead.
 $HasAppRemovalPolicy = [int]$ComputerInfo.OsBuildNumber -ge 26100
@@ -173,7 +193,7 @@ ElseIf (-Not(Test-Path $LGPOExe)) {
 # The Overlay goes on first and in one LGPO call, so a failure anywhere else cannot leave it half applied.
 Write-Host "Applying the Overlay."
 $CombinedOverlay = Join-Path $env:TEMP "customize-windows-Overlay.txt"
-Get-Content -LiteralPath $OverlayFiles | Set-Content -LiteralPath $CombinedOverlay -Encoding Ascii
+@(Get-Content -LiteralPath $OverlayFiles) + $OfficeOverlayLines | Set-Content -LiteralPath $CombinedOverlay -Encoding Ascii
 # Start-Process, so LGPO's progress messages on stderr are never turned into PowerShell errors.
 $LGPOExitCode = (Start-Process -FilePath $LGPOExe -ArgumentList "/v /t `"$CombinedOverlay`"" -Wait -PassThru -NoNewWindow).ExitCode
 Remove-Item -LiteralPath $CombinedOverlay -ErrorAction SilentlyContinue
@@ -183,6 +203,7 @@ If ($LGPOExitCode -ne 0) {
 
 # Every later step runs on its own: one failing is reported at the end and does not stop the others.
 $FailedSteps = @()
+If ($OfficeProblem) { $FailedSteps += $OfficeProblem }
 function Invoke-Step {
     param([string]$Name, [scriptblock]$Action)
     Write-Host $Name

@@ -73,6 +73,33 @@ Describe 'Read-DownloadCenterPage' {
     }
 }
 
+Describe 'Read-OfficeTemplatePage' {
+    BeforeAll {
+        $script:Page = '<title>Download Administrative Template files (ADMX/ADML) for Microsoft Office from Official Microsoft Download Center</title> "url":"https://download.microsoft.com/download/abc-123/admintemplates_x64_5600_1000_en-us.exe" "url":"https://download.microsoft.com/download/abc-123/admintemplates_x86_5600_1000_en-us.exe"'
+    }
+
+    It 'reads a higher release and its 64-bit address' {
+        $release = Read-OfficeTemplatePage -Html $script:Page -Id 49030 -PinnedRelease '5568.1000'
+        $release.Name | Should -Be 'Office 5600.1000'
+        $release.Release | Should -Be '5600.1000'
+        $release.Url | Should -Be 'https://download.microsoft.com/download/abc-123/admintemplates_x64_5600_1000_en-us.exe'
+        $release.PageId | Should -Be 49030
+        $release.Type | Should -Be 'SelfExtractor'
+    }
+
+    It 'finds nothing when the page holds the pinned release or an older one' -ForEach '5600.1000', '5601.1000' {
+        Read-OfficeTemplatePage -Html $script:Page -Id 49030 -PinnedRelease $_ | Should -BeNullOrEmpty
+    }
+
+    It 'does not take <_> for "nothing newer"' -ForEach @(
+        '<title>Access Denied</title>'
+        '<title>Download Administrative Template files (ADMX/ADML) for Microsoft Office from Official Microsoft Download Center</title> no downloads here'
+        '<title>Download Something Else</title> https://download.microsoft.com/download/abc/admintemplates_x64_5600_1000_en-us.exe'
+    ) {
+        { Read-OfficeTemplatePage -Html $_ -Id 49030 -PinnedRelease '5568.1000' } | Should -Throw '*does not name*'
+    }
+}
+
 Describe 'Compare-PolicyDefinition' {
     BeforeAll {
         $fixtures = Join-Path $PSScriptRoot 'fixtures/PolicyDefinitions'

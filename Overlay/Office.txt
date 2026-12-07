@@ -1,0 +1,166 @@
+; Overlay: user policy for Office.
+;
+; Applied only on a machine whose machine file has an Office block. See GLOSSARY.md (Office) and docs/adr/0005.
+; LGPO text. Each entry is four lines: configuration, registry key, value name, action.
+; The comment above each entry names the Group Policy setting and says what the value does.
+; Everything here is Quiet. Three things are left alone on purpose:
+;   - connected experiences that download online content (templates, help), which the owner asks for;
+;   - the single switch that turns off every connected experience;
+;   - Office updates, which stay automatic. The edition gets security and quality fixes and never features.
+; The default save folder is Personalisation and comes from the machine file, not from here.
+
+; --- Diagnostic data and connected experiences ---
+
+; Configure the level of client software diagnostic data sent by Office to Microsoft: Neither
+User
+Software\Policies\Microsoft\Office\Common\ClientTelemetry
+SendTelemetry
+DWORD:3
+
+; Allow the use of additional optional connected experiences in Office: Disabled
+User
+Software\Policies\Microsoft\Office\16.0\Common\Privacy
+ControllerConnectedServicesEnabled
+DWORD:2
+
+; Allow the use of connected experiences in Office that analyze content: Disabled
+; (Designer, Editor, text predictions and, where a licence has it, Copilot)
+User
+Software\Policies\Microsoft\Office\16.0\Common\Privacy
+UserContentDisabled
+DWORD:2
+
+; --- Feedback and surveys ---
+
+; Allow users to submit feedback to Microsoft: Disabled
+User
+Software\Policies\Microsoft\Office\16.0\Common\Feedback
+Enabled
+DWORD:0
+
+; Allow users to receive and respond to in-product surveys from Microsoft: Disabled
+User
+Software\Policies\Microsoft\Office\16.0\Common\Feedback
+SurveyEnabled
+DWORD:0
+
+; --- First run and "what's new" ---
+
+; Disable Opt-in Wizard on first run: Enabled
+User
+Software\Policies\Microsoft\Office\16.0\Common\General
+ShownFirstRunOptin
+DWORD:1
+
+; Suppress recommended settings dialog: Enabled
+User
+Software\Policies\Microsoft\Office\16.0\Common\General
+OptInDisable
+DWORD:1
+
+; Disable Office First Run on application boot: Enabled
+User
+Software\Policies\Microsoft\Office\16.0\FirstRun
+BootedRTM
+DWORD:1
+
+; Disable First Run Movie: Enabled
+User
+Software\Policies\Microsoft\Office\16.0\FirstRun
+DisableMovie
+DWORD:1
+
+; Don't show the What's New information for Word: Enabled
+User
+Software\Policies\Microsoft\Office\16.0\Word
+DontShowWhatsNew
+DWORD:1
+
+; Don't show the What's New information for Excel: Enabled
+User
+Software\Policies\Microsoft\Office\16.0\Excel
+DontShowWhatsNew
+DWORD:1
+
+; Don't show the What's New information for PowerPoint: Enabled
+User
+Software\Policies\Microsoft\Office\16.0\PowerPoint
+DontShowWhatsNew
+DWORD:1
+
+; Don't show the What's New information for Outlook: Enabled
+User
+Software\Policies\Microsoft\Office\16.0\Outlook
+DontShowWhatsNew
+DWORD:1
+
+; --- Promotion of other Microsoft services ---
+
+; Show LinkedIn features in Office applications: Disabled
+User
+Software\Policies\Microsoft\Office\16.0\Common
+LinkedIn
+DWORD:0
+
+; Show the option for Microsoft 365 Insider: Disabled
+User
+Software\Policies\Microsoft\Office\16.0\Common
+InsidersLabBehavior
+DWORD:2
+
+; Recommend the Microsoft Outlook Extension: Disabled
+User
+Software\Policies\Microsoft\Office\16.0\Outlook\Options\General
+RecommendOutlookExtension
+DWORD:0
+
+; Disable Outlook Mobile Hyperlink: Enabled
+User
+Software\Policies\Microsoft\Office\16.0\Outlook\Options\General
+DisableOutlookMobileHyperlink
+DWORD:1
+
+; --- The new Outlook ---
+
+; Hide the "Try the new Outlook" toggle in Outlook: Enabled
+User
+Software\Policies\Microsoft\Office\16.0\Outlook\Options\General
+HideNewOutlookToggle
+DWORD:1
+
+; Manage user setting for new Outlook automatic migration: Disabled
+; (Microsoft may not move this machine to the new Outlook by itself)
+User
+Software\Policies\Microsoft\Office\16.0\Outlook\Preferences
+NewOutlookMigrationUserSetting
+DWORD:0
+
+; Manage automatic setup of classic Outlook accounts in new Outlook: Disabled
+User
+Software\Policies\Microsoft\Office\16.0\Outlook\Preferences
+NewOutlookAutomaticSetupUserSetting
+DWORD:0
+
+; --- Signing in and cloud storage ---
+
+; Block signing into Office: Enabled, None allowed
+; Office here is activated by product key, so nothing needs an account. Mail accounts in Outlook are
+; separate and still work. Remove this entry to sign Office in to a Microsoft account.
+User
+Software\Policies\Microsoft\Office\16.0\Common\SignIn
+SignInOptions
+DWORD:3
+
+; Show OneDrive Sign In: Disabled
+; (no prompt to sign in to OneDrive when saving)
+User
+Software\Policies\Microsoft\Office\16.0\Common\General
+SkyDriveSignInOption
+DWORD:0
+
+; Hide Microsoft cloud-based file locations in the Backstage view: Enabled, 3
+; (OneDrive, OneDrive for Business and SharePoint Online; Open and Save then start at This PC)
+User
+Software\Policies\Microsoft\Office\16.0\Common\Internet
+OnlineStorage
+DWORD:3

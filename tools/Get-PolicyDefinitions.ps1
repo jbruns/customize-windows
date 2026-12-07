@@ -4,7 +4,8 @@
 
 .DESCRIPTION
     The sources are listed in tools/PolicyDefinitions.psd1. An .msi source needs Windows (msiexec unpacks
-    it; nothing is installed). Cabinet sources unpack with the tar that Windows and macOS include.
+    it; nothing is installed), and so does a self-extracting one (it is run to unpack itself). Cabinet
+    sources unpack with the tar that Windows and macOS include.
 #>
 [CmdletBinding()]
 param (
@@ -56,6 +57,18 @@ Try {
                 foreach ($Zip in @(Get-ChildItem -LiteralPath $Unpacked -Filter "*.zip" -File)) {
                     Expand-Archive -LiteralPath $Zip.FullName -DestinationPath (Join-Path $Unpacked $Zip.BaseName) -Force
                 }
+            }
+            "SelfExtractor" {
+                If (-Not($OnWindows)) { throw "Unpacking $($Item.Name) needs Windows: it unpacks itself." }
+                $Download = Join-Path $Folder "download.exe"
+                Invoke-WebRequest -Uri $Item.Url -OutFile $Download -UseBasicParsing
+                # It is run, so it must be Microsoft's.
+                $Signature = Get-AuthenticodeSignature -LiteralPath $Download
+                If ($Signature.Status -ne "Valid" -or $Signature.SignerCertificate.Subject -notmatch '(^|,\s*)O=Microsoft Corporation(,|$)') {
+                    throw "$($Item.Name) is not validly signed by Microsoft (signature: $($Signature.Status)). It was not run."
+                }
+                $ExitCode = (Start-Process -FilePath $Download -ArgumentList "/quiet /extract:`"$Unpacked`"" -Wait -PassThru).ExitCode
+                If ($ExitCode -ne 0) { throw "Unpacking $($Item.Name) failed (exit code $ExitCode)." }
             }
             default { throw "Unknown source type '$($Item.Type)' for $($Item.Name)." }
         }

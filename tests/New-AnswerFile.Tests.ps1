@@ -119,6 +119,13 @@ Describe 'New-AnswerFile.ps1' {
         Test-Path (Join-Path $TestDrive 'relative.xml') | Should -BeTrue
     }
 
+    It 'stops on a mistake in the machine file''s Office block, before any media is built' {
+        $machine = Join-Path $TestDrive 'machine.psd1'
+        Set-Content -LiteralPath $machine -Value "@{ Office = @{ Apps = 'Clippy' } }"
+        { Invoke-NewAnswerFile -With @{ MachineFile = $machine } } | Should -Throw "*'Clippy'*"
+        Test-Path $script:Out | Should -BeFalse
+    }
+
     It 'fails when the template no longer has the expected placeholders' {
         $broken = Join-Path $TestDrive 'template.xml'
         Set-Content -LiteralPath $broken -Value '<unattend><ComputerName>SOMETHING-ELSE</ComputerName></unattend>'

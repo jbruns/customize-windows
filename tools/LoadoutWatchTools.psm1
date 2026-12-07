@@ -78,6 +78,12 @@ function ConvertTo-LoadoutWatchIssue {
     foreach ($package in ($Missing | Sort-Object Id)) {
         $lines += '| `{0}` | `{1}` |' -f $package.Id, $package.Path
     }
+    if ($Missing | Where-Object { $_.Id -eq 'Microsoft.Office' }) {
+        $lines += @(
+            ''
+            '`Microsoft.Office` is not in the Loadout: `Install-Office.ps1` gets the Office Deployment Tool through it. Until it is back, Office installs only with `Install-Office.ps1 -DirectDownload` (see `docs/adr/0004`).'
+        )
+    }
     if (-not $AsComment) {
         $lines += @(
             ''

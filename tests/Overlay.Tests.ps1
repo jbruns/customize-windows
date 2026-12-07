@@ -7,6 +7,7 @@ BeforeDiscovery {
         @{ File = 'User.txt'; Configuration = 'User' }
         @{ File = 'Windows11.txt'; Configuration = 'Computer' }
         @{ File = 'Windows10.txt'; Configuration = 'Computer' }
+        @{ File = 'Office.txt'; Configuration = 'User' }
     )
 }
 
@@ -192,6 +193,29 @@ Describe 'Windows Update' {
         foreach ($file in 'Machine.txt', 'User.txt', 'Windows11.txt', 'Windows10.txt') {
             @(Read-OverlayFile -Path (Join-Path $script:OverlayDirectory $file)) | Where-Object { $_.Value -in $forbidden } | Should -BeNullOrEmpty
         }
+    }
+}
+
+Describe 'Office' {
+    BeforeAll { $script:Office = @(Read-OverlayFile -Path (Join-Path $script:OverlayDirectory 'Office.txt')) }
+
+    It 'is configured only in Office.txt, which a machine without Office does not get' {
+        foreach ($file in 'Machine.txt', 'User.txt', 'Windows11.txt', 'Windows10.txt') {
+            @(Read-OverlayFile -Path (Join-Path $script:OverlayDirectory $file)) | Where-Object { $_.Key -like 'Software\Policies\Microsoft\Office\*' } | Should -BeNullOrEmpty
+        }
+        $script:Office | Where-Object { $_.Key -notlike 'Software\Policies\Microsoft\Office\*' } | Should -BeNullOrEmpty
+    }
+
+    It 'never turns off, delays or pins Office updates' {
+        $script:Office | Where-Object { $_.Key -like '*\OfficeUpdate' } | Should -BeNullOrEmpty
+    }
+
+    It 'leaves online content and the all-connected-experiences switch alone' {
+        $script:Office | Where-Object { $_.Value -in 'DisconnectedState', 'DownloadContentDisabled', 'UseOnlineContent' } | Should -BeNullOrEmpty
+    }
+
+    It 'sets no default save folder: that comes from the machine file' {
+        $script:Office | Where-Object { $_.Value -in 'doc-path', 'DefaultPath' -or $_.Key -like '*\RecentFolderList' } | Should -BeNullOrEmpty
     }
 }
 

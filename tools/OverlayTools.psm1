@@ -385,6 +385,25 @@ function Read-DownloadCenterPage {
     @{ Name = $release; Type = 'Msi'; Url = ($Matches[0] -replace ' ', '%20'); DownloadId = $Id }
 }
 
+function Read-OfficeTemplatePage {
+    <#
+    .SYNOPSIS
+        From the Download Center page for Office's administrative templates: the release on it, when that
+        is higher than the pinned one. Nothing when it is not. Throws when the page is not that page.
+    #>
+    param([string]$Html, [Parameter(Mandatory = $true)][int]$Id, [Parameter(Mandatory = $true)][string]$PinnedRelease)
+
+    # The patterns admit only plain characters: both values end up in an issue, and the address in a download.
+    $isPage = "$Html" -match '<title>\s*Download Administrative Template files \(ADMX/ADML\) for Microsoft Office\b'
+    if (-not $isPage -or "$Html" -notmatch 'https://download\.microsoft\.com/[A-Za-z0-9._/-]+/admintemplates_x64_(\d+)_(\d+)_en-us\.exe') {
+        throw "Download Center page $Id does not name Office's administrative templates."
+    }
+    $url = $Matches[0]
+    $release = '{0}.{1}' -f $Matches[1], $Matches[2]
+    if ([version]$release -le [version]$PinnedRelease) { return }
+    @{ Name = "Office $release"; Type = 'SelfExtractor'; Url = $url; PageId = $Id; Release = $release }
+}
+
 function Compare-PolicyDefinition {
     <#
     .SYNOPSIS
@@ -545,4 +564,4 @@ function Read-Overlay {
 }
 
 Export-ModuleMember -Function Read-Overlay, Read-OverlayFile, Read-PolicyDefinition, Test-OverlayEntry, ConvertTo-OverlayReport,
-    Select-EdgePolicyRelease, Select-DownloadCenterId, Read-DownloadCenterPage, Compare-PolicyDefinition, Find-UndefinedOverlayEntry, Get-PolicyCandidate, ConvertTo-PolicyDefinitionIssue
+    Select-EdgePolicyRelease, Select-DownloadCenterId, Read-DownloadCenterPage, Read-OfficeTemplatePage, Compare-PolicyDefinition, Find-UndefinedOverlayEntry, Get-PolicyCandidate, ConvertTo-PolicyDefinitionIssue

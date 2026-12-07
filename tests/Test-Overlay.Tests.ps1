@@ -196,6 +196,17 @@ Describe 'tools/Test-Overlay.ps1' {
         ($output -join "`n") | Should -Match 'Sampel'
     }
 
+    It 'also checks the default save folder policies that an Office machine file can add' {
+        $overlay = Get-OverlayFolder -Name 'office' -MachineLines @('Computer', 'Software\Policies\Sample', 'QuietThing', 'DWORD:1')
+        Set-Content -LiteralPath (Join-Path $overlay 'Office.txt') -Value @('User', 'Software\Policies\Sample', 'UserThing', 'DWORD:1')
+        # The sample definitions know nothing of Office, so the three policies must come back unrecognised.
+        $output = (& $script:Pwsh -NoProfile -File $script:Check -PolicyDefinitionsPath $script:Definitions -OverlayPath $overlay) -join "`n"
+        $LASTEXITCODE | Should -Be 1
+        $output | Should -Match 'Word\\Options!doc-path'
+        $output | Should -Match 'Excel\\Options!DefaultPath'
+        $output | Should -Match 'PowerPoint\\RecentFolderList!Default'
+    }
+
     It 'leaves the Overlay files untouched' {
         $overlay = Get-OverlayFolder -Name 'untouched' -MachineLines @('Computer', 'Software\Policies\Sample', 'QuietThing', 'DWORD:7')
         $before = (Get-FileHash (Join-Path $overlay 'Machine.txt')).Hash
