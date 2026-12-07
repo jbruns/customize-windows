@@ -12,15 +12,17 @@ It is one person's configuration, published as it is. The choices are hard-coded
 - An unmodified Enterprise ISO, and a product key if the machine should activate.
 - A USB stick of 16 GB or more, and a Windows machine to prepare it on, with a copy of this repository (clone it or download it as a zip).
 - A wired network connection on the new machine. Windows Setup's Wi-Fi screen is skipped.
+- Optionally, for Office: a volume licence for Office LTSC Professional Plus 2024, and its product key (a MAK) if Office should activate itself.
 
 **Pro and Home are not supported.** Windows honours the policies that turn off consumer content, Windows Spotlight, optional diagnostic data and preinstalled apps only on its Enterprise and Education editions; on Pro and Home it ignores them without saying so. (Education is not a Target either: it has not been tried.) The script stops on anything but Enterprise rather than leave a machine that looks configured and is not. See [ADR 0002](docs/adr/0002-own-overlay-on-enterprise-not-a-community-tool.md).
 
 ## What you get
 
 - **Quiet**: no account prompt in Windows Setup, no ads, tips or suggestions, no Copilot or Recall, a silent Edge, required diagnostic data only, no restart or feature upgrade you did not choose, and the preinstalled apps nobody asked for removed. Xbox and Game Bar are left alone.
+- **Office**, on machines that ask for it: Word, Excel, PowerPoint and classic Outlook from the feature-frozen LTSC edition, with no first-run screens, feedback prompts, optional diagnostic data or sign-in and OneDrive prompts. A retail or subscription Office is not supported; see [ADR 0005](docs/adr/0005-office-ltsc-not-the-retail-subscription.md).
 - **Protection**: the few security settings worth having at home that Windows leaves off, such as attack surface reduction rules and a lock after 15 minutes idle. Microsoft's Security Baseline is not applied; see [ADR 0001](docs/adr/0001-drop-the-security-baseline.md).
 
-Both live in the **Overlay**, a few text files of policy settings in [`Overlay/`](Overlay). [`docs/overlay-report.md`](docs/overlay-report.md) lists every setting by its Group Policy name. [`GLOSSARY.md`](GLOSSARY.md) defines the terms.
+Quiet and Protection live in the **Overlay**, a few text files of policy settings in [`Overlay/`](Overlay). [`docs/overlay-report.md`](docs/overlay-report.md) lists every setting by its Group Policy name. [`GLOSSARY.md`](GLOSSARY.md) defines the terms.
 
 ## Install
 
@@ -29,6 +31,8 @@ Both live in the **Overlay**, a few text files of policy settings in [`Overlay/`
 Copy `machine.example.psd1` to `machine.psd1` and fill in the computer name, the account name, the time zone and, optionally, the product key. Git ignores `machine.psd1`. A computer name, account name or time zone left out is asked for in the next step; without a product key, activation is skipped.
 
 The software installed in step 5 is the **Loadout**, listed in [`Loadout.psd1`](Loadout.psd1). Edit it now; the media gets a copy. To give this machine only part of it, set `LoadoutGroups` or `LoadoutSkip` in `machine.psd1`.
+
+A machine gets Office only if `machine.psd1` has an `Office` block. `Office = @{ }` is enough; the product key, the apps and a default save folder are optional values in it.
 
 ### 2. Build the media
 
@@ -50,7 +54,7 @@ Boot the new machine from the stick. Windows Setup asks one thing: which disk to
 Leave the stick in. Windows signs in to the new account once, with an empty password, and opens a window that:
 
 1. makes you set a password;
-2. applies the Overlay, disables a handful of unused services, uninstalls OneDrive, installs the product key and activates, and enables WSL and (on physical machines) Hyper-V;
+2. applies the Overlay (with Office's part, if the machine gets Office), disables a handful of unused services, uninstalls OneDrive, installs the product key and activates, and enables WSL and (on physical machines) Hyper-V;
 3. offers to restart.
 
 Restart and sign in. On Windows 11 the preinstalled apps are removed at that sign-in; on Windows 10 they are already gone. A log is kept in `%TEMP%\customize-windows-FirstLogon.log`.
@@ -88,7 +92,25 @@ A Shell patcher depends on Explorer internals that feature updates change, and W
 
 How the taskbar, Start menu and Explorer look is Personalisation. The Loadout can install software for it; setting it up is left to the owner.
 
-### 6. Check
+### 6. Office
+
+Skip this on a machine without an `Office` block. It has not been tried on Windows 10. From an elevated PowerShell window this time:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File D:\customize-windows\Install-Office.ps1
+```
+
+It installs Office LTSC Professional Plus 2024, 64-bit, in the language of Windows, with the apps the machine file names (Word, Excel, PowerPoint and Outlook unless it says otherwise). OneDrive, Teams, the new Outlook and anything else not named are left out. It runs silently and takes a while. With a product key in the machine file, Office activates itself when online; without one, enter the key under File > Account.
+
+winget fetches and checks Microsoft's Office Deployment Tool (its `Microsoft.Office` package), which then runs with a configuration file written for this machine in place of the package's own. That file holds the product key and is deleted when the run ends.
+
+- **Run it again** after changing the apps in the machine file to add one. It never removes Office, and it stops without changing anything if a different Office product is installed: uninstall that first.
+- **`-WhatIf`** prints the configuration file, with the key hidden, and changes nothing.
+- **`-DirectDownload`** is for a hash mismatch. Microsoft replaces the Office Deployment Tool every month or two and winget's manifest follows days or weeks later; until it does, winget refuses the download, and it cannot be told to skip that check from an elevated window. With this switch the script fetches the tool from Microsoft itself and runs it only if it carries a valid Microsoft signature.
+
+How Office behaves is set by policy in `Overlay/Office.txt`, applied at first logon, not by the installer. The log is `%TEMP%\customize-windows-Office.log`.
+
+### 7. Check
 
 Go through the [Quiet checklist](docs/quiet-checklist.md).
 
@@ -111,11 +133,11 @@ Attach `answer.iso` as a second DVD drive, keep it attached through first logon,
 
 ## Changing the Overlay
 
-Edit the files in `Overlay/`: `Machine.txt` and `User.txt` go on every machine, and `Windows11.txt` or `Windows10.txt` on that Windows only. Each entry is four lines in [LGPO text format](https://www.microsoft.com/en-us/download/details.aspx?id=55319), under a comment naming its Group Policy setting.
+Edit the files in `Overlay/`: `Machine.txt` and `User.txt` go on every machine, `Windows11.txt` or `Windows10.txt` on that Windows only, and `Office.txt` on machines that get Office. Each entry is four lines in [LGPO text format](https://www.microsoft.com/en-us/download/details.aspx?id=55319), under a comment naming its Group Policy setting.
 
 - Every push is checked against Microsoft's policy definitions; an entry that no policy defines, or a value the policy does not allow, fails the build.
 - The same run produces a fresh `docs/overlay-report.md` as the `overlay-report` artifact. Commit it with the change.
-- A weekly workflow opens an issue when Microsoft publishes new policy definitions for Windows 11 or Edge.
+- A weekly workflow opens an issue when Microsoft publishes new policy definitions for Windows 11, Edge or Office.
 
 ### Windows Update and the feature release
 
@@ -125,6 +147,10 @@ The feature release is pinned, so the next one arrives only when you move the pi
 
 - **Windows 11:** change the release (for example `26H2`) in `Overlay/Windows11.txt` and run `Customize-Windows.ps1` again from an elevated PowerShell window. Do it before the pinned release leaves servicing; a release out of servicing gets no security updates. A machine installed from older media is brought up to the pinned release.
 - **Windows 10:** 22H2 is the last release, so the pin in `Overlay/Windows10.txt` never moves. It is there so the machine is not offered Windows 11. Windows 10 gets security updates only through Microsoft's Extended Security Updates programme.
+
+### Office updates and the Office release
+
+Office updates stay automatic and nothing in the Overlay touches them. The LTSC edition's only update channel carries security and quality fixes and never features, so there is no pin to maintain: the release is the edition. Office LTSC 2024 is supported until 9 October 2029. Moving to its successor means changing the product and channel in `OfficeTools.psm1` and installing again.
 
 Tests and lint run locally with PowerShell 7, Pester and PSScriptAnalyzer:
 

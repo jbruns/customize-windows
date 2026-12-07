@@ -36,6 +36,19 @@ Lines marked (11) apply to Windows 11 only.
 - [ ] Gone: Clipchamp, Copilot, Microsoft 365 Copilot, Feedback Hub, News, Weather, Solitaire, Sticky Notes, Outlook, Teams, To Do, Photos, Paint, Media Player, Sound Recorder, Quick Assist, Get Help, Get Started, People, Power Automate, Dev Home, Clock, Mail and Calendar, Maps, Phone Link, Movies & TV. On Windows 10 also OneNote, Messaging and Skype; Copilot, Teams, To Do and Dev Home do not exist there.
 - [ ] Still there: Calculator, Camera, Notepad, Snipping Tool, the Xbox apps, and Terminal (11).
 
+## Office
+
+Only on a machine whose machine file has an `Office` block, after `Install-Office.ps1`.
+
+- [ ] Word, Excel, PowerPoint and Outlook open straight into the app: no sign-in, privacy, "what's new" or first-run screens.
+- [ ] File > Account shows "Office LTSC Professional Plus 2024", activated if a product key was given, with no sign-in button and no Microsoft 365 Insider option.
+- [ ] The privacy settings (File > Account > Account Privacy, or File > Options > Trust Center > Privacy Options) show optional diagnostic data and the content-analysing and optional connected experiences off and not changeable. Online templates and help still work.
+- [ ] File > Save As offers This PC and Browse, and no OneDrive or SharePoint. With a default save folder in the machine file, it starts there.
+- [ ] No feedback button (the smiley) and no survey prompts.
+- [ ] Outlook shows no "Try the new Outlook" toggle, and adding a mail account works.
+- [ ] File > Account > Update Options shows updates enabled, and Update Now finds or installs updates.
+- [ ] No OneDrive, Teams or new Outlook was installed with Office, and no app the machine file did not name.
+
 ## Still works
 
 - [ ] Printing to a network or USB printer works.

@@ -27,10 +27,30 @@ Import-Module (Join-Path $PSScriptRoot "OverlayTools.psm1") -Force
 $Config = Import-PowerShellDataFile -LiteralPath (Join-Path $PSScriptRoot "PolicyDefinitions.psd1")
 $Definitions = Read-PolicyDefinition -Path $PolicyDefinitionsPath
 $Entries = @(Read-Overlay -Path $OverlayPath)
+# A machine with Office can also get a default save folder from its machine file. Those entries are not
+# in an Overlay file, so they are written out here to be checked like the rest.
+$SaveFolderFile = "Office default save folder"
+If (Test-Path -LiteralPath (Join-Path $OverlayPath "Office.txt")) {
+    Import-Module (Join-Path (Split-Path $PSScriptRoot -Parent) "OfficeTools.psm1") -Force
+    $Work = Join-Path ([System.IO.Path]::GetTempPath()) ("overlay-check-" + [guid]::NewGuid().ToString("N"))
+    New-Item -ItemType Directory -Path $Work | Out-Null
+    Try {
+        $SaveFolderPath = Join-Path $Work $SaveFolderFile
+        Get-OfficeSaveFolderPolicy -Folder "(the folder the machine file names)" | Set-Content -LiteralPath $SaveFolderPath
+        $Entries += @(Read-OverlayFile -Path $SaveFolderPath)
+    }
+    Finally {
+        Remove-Item -LiteralPath $Work -Recurse -Force -ErrorAction SilentlyContinue
+    }
+}
 $Results = @(Test-OverlayEntry -Entry $Entries -Definition $Definitions -Exception $Config.Exceptions -KnownList $Config.KnownLists)
 
 If ($ReportPath) {
-    $FileHeading = @{ "Windows11.txt" = "Computer policy, Windows 11 only"; "Windows10.txt" = "Computer policy, Windows 10 only" }
+    $FileHeading = @{
+        "Windows11.txt" = "Computer policy, Windows 11 only"; "Windows10.txt" = "Computer policy, Windows 10 only"
+        "Office.txt" = "User policy, machines with Office only"
+        $SaveFolderFile = "User policy, machines whose Office block names a default save folder"
+    }
     $Report = ConvertTo-OverlayReport -Result $Results -DefinitionDescription $Config.Description -FileHeading $FileHeading
     $ReportPath = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($ReportPath)
     [System.IO.File]::WriteAllText($ReportPath, $Report + "`n", (New-Object System.Text.UTF8Encoding $false))

@@ -1,7 +1,7 @@
 # Where Microsoft's policy definitions come from, and the Overlay values that are not ADMX policies.
 @{
     # Shown in the report.
-    Description = 'the Windows 11 26H2, Microsoft Edge 158 and Windows Notepad administrative templates'
+    Description = 'the Windows 11 26H2, Microsoft Edge 158, Windows Notepad and Office (5568.1000) administrative templates'
 
     Sources     = @(
         @{
@@ -22,6 +22,14 @@
             Name = 'Windows Notepad'
             Type = 'CabOfZip'
             Url  = 'https://download.microsoft.com/download/72ea16a9-4cc9-4032-945d-3a56a483d034/WindowsNotepadAdminTemplates.cab'
+        }
+        @{
+            Name = 'Office 5568.1000'
+            Type = 'SelfExtractor'
+            # Office's templates keep one Download Center page; the watch workflow looks there for a higher version.
+            PageId = 49030
+            Release = '5568.1000'
+            Url  = 'https://download.microsoft.com/download/cd208613-5ca8-445f-9855-5081666d124e/admintemplates_x64_5568_1000_en-us.exe'
         }
     )
 

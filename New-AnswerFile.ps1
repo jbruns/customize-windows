@@ -15,7 +15,7 @@
 #>
 [CmdletBinding()]
 param (
-    # A .psd1 file with ComputerName, AccountName, TimeZone and, optionally, ProductKey.
+    # A .psd1 file with ComputerName, AccountName, TimeZone and, optionally, ProductKey and an Office block.
     [string]$MachineFile,
 
     [string]$ComputerName,
@@ -36,6 +36,10 @@ $ErrorActionPreference = "Stop"
 $Machine = @{}
 If ($MachineFile) {
     $Machine = Import-PowerShellDataFile -LiteralPath $MachineFile
+    # The answer file does not use the Office block, but a mistake in it is better found now, before
+    # the media is built, than at first logon.
+    Import-Module (Join-Path $PSScriptRoot "OfficeTools.psm1") -Force
+    Read-OfficeSetting -Machine $Machine | Out-Null
 }
 
 # Parameters win over the machine file; anything still missing is asked for.

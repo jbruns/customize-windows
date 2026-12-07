@@ -91,6 +91,16 @@ Describe 'ConvertTo-LoadoutWatchIssue' {
         $comment | Should -Match 'also'
     }
 
+    It 'says that the Office package is not a Loadout package, and what its loss means' {
+        $office = [pscustomobject]@{ Id = 'Microsoft.Office'; Path = 'manifests/m/Microsoft/Office' }
+        foreach ($text in (ConvertTo-LoadoutWatchIssue -Missing ($script:Missing + $office)), (ConvertTo-LoadoutWatchIssue -Missing $office -AsComment)) {
+            $text | Should -Match '`Microsoft\.Office` is not in the Loadout'
+            $text | Should -Match 'Install-Office\.ps1'
+            $text | Should -Match '-DirectDownload'
+        }
+        $script:Body | Should -Not -Match 'Install-Office'
+    }
+
     It 'says what to check and where to change it' {
         $script:Body | Should -Match 'casing'
         $script:Body | Should -Match 'Loadout\.psd1'

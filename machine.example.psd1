@@ -17,4 +17,17 @@
 
     # Optional. Loadout packages this machine does not get, by winget identifier.
     # LoadoutSkip = 'Valve.Steam', 'GOG.Galaxy'
+
+    # Optional. With an Office block the machine gets Office (Office LTSC Professional Plus 2024, see
+    # docs/adr/0005) and Office's part of the Overlay. "Office = @{ }" takes every default.
+    # Office = @{
+    #     # A volume licence key (MAK). Leave it out to install without activating.
+    #     ProductKey = 'XXXXX-XXXXX-XXXXX-XXXXX-XXXXX'
+    #
+    #     # Which apps, of Word, Excel, PowerPoint, Outlook, OneNote and Access. These four when left out.
+    #     Apps = 'Word', 'Excel', 'PowerPoint', 'Outlook'
+    #
+    #     # Where Word, Excel and PowerPoint open and save by default. Documents when left out.
+    #     DefaultSaveFolder = '%USERPROFILE%\Nextcloud\Documents'
+    # }
 }

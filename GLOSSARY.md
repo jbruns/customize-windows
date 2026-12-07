@@ -5,7 +5,7 @@ How to get a Windows client machine that stays out of its owner's way, using onl
 ## Language
 
 **Annoyance**:
-Anything Windows does unprompted that interrupts the owner or serves Microsoft rather than the owner: ads, suggestions, consumer content, Unsolicited AI, preinstalled apps, optional telemetry, setup friction, browser nags, restarts the owner did not choose, and services or features the owner never uses.
+Anything Windows or Office does unprompted that interrupts the owner or serves Microsoft rather than the owner: ads, suggestions, consumer content, Unsolicited AI, preinstalled apps, optional telemetry, setup friction, browser nags, pushes towards cloud storage, restarts the owner did not choose, and services or features the owner never uses.
 _Avoid_: Bloat, crapware
 
 **Unsolicited AI**:
@@ -17,12 +17,16 @@ The state of a machine with no Annoyances. Quiet is the goal of this project; it
 _Avoid_: Debloated, optimised, tweaked
 
 **Personalisation**:
-The owner's taste in how the shell looks and behaves (taskbar, menus, Explorer). Not an Annoyance, and not part of Quiet. Software that serves it can be in the Loadout; the project installs it and does nothing more.
+The owner's taste in how the shell looks and behaves (taskbar, menus, Explorer). Not an Annoyance, and not part of Quiet. Software that serves it can be in the Loadout; the project installs it and does nothing more. The one Personalisation setting the project applies is the folder Office saves to by default, when the owner names one.
 _Avoid_: Tweaks, customisation
 
 **Provisioning**:
-Making a Quiet machine useful to its owner: activation, optional features, and installing the Loadout. Part of the install procedure but separate from Quiet.
+Making a Quiet machine useful to its owner: activation, optional features, and installing Office and the Loadout. Part of the install procedure but separate from Quiet.
 _Avoid_: Setup
+
+**Office**:
+Microsoft's desktop Office apps, in the volume-licensed long-term servicing edition. The one product besides Windows that the project makes Quiet; a machine has it only if its owner asks for it. Not part of the Loadout.
+_Avoid_: Microsoft 365, M365, O365
 
 **Loadout**:
 The declared set of software a machine should have. It is the owner's choice: Stable and Supported mechanism govern what the project does to Windows, not what the Loadout contains.

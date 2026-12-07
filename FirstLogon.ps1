@@ -9,11 +9,11 @@
       2. runs Customize-Windows.ps1, which applies the Overlay before anything else;
       3. offers to restart.
 
-    The rest of Provisioning (Install-Loadout.ps1) and Personalisation are not run here.
+    The rest of Provisioning (Install-Loadout.ps1, Install-Office.ps1) and Personalisation are not run here.
 #>
 [CmdletBinding()]
 param (
-    # Per-machine values; only ProductKey is used here. Optional.
+    # Per-machine values. ProductKey is used here; Customize-Windows.ps1 reads the Office block. Optional.
     [string]$MachineFile = (Join-Path $PSScriptRoot "machine.psd1")
 )
 
@@ -63,7 +63,7 @@ While (-Not($PasswordSet)) {
     }
 }
 
-$CustomizeArguments = @{}
+$CustomizeArguments = @{ MachineFile = $MachineFile }
 If (Test-Path -LiteralPath $MachineFile) {
     Try {
         $Machine = Import-PowerShellDataFile -LiteralPath $MachineFile
