@@ -9,8 +9,9 @@
 
         autounattend.xml                 written by New-AnswerFile.ps1 for this machine
         customize-windows\               FirstLogon.ps1, Customize-Windows.ps1, the Loadout and its
-                                         installer, the Office installer, the Overlay, LGPO.exe
-                                         and the machine file
+                                         installer, the Office installer, the Overlay, LGPO.exe,
+                                         the machine file and, when the machine file names one,
+                                         the Driver set (in Drivers\) with its installer
 
     With -StagingFolder, it writes only those additions into a folder. That folder, made into an ISO
     and attached to a virtual machine as a second DVD drive beside the unmodified Windows ISO, gives
@@ -49,7 +50,7 @@ param (
 $ErrorActionPreference = "Stop"
 
 $LGPODownloadLocation = "https://download.microsoft.com/download/8/5/C/85C25433-A1B0-4FFA-9429-7E023E7DA8D8/LGPO.zip"
-$PayloadFiles = "FirstLogon.ps1", "Customize-Windows.ps1", "Install-Loadout.ps1", "LoadoutTools.psm1", "Loadout.psd1", "Install-Office.ps1", "OfficeTools.psm1"
+$PayloadFiles = "FirstLogon.ps1", "Customize-Windows.ps1", "Install-Loadout.ps1", "LoadoutTools.psm1", "Loadout.psd1", "Install-Office.ps1", "OfficeTools.psm1", "Install-Drivers.ps1", "DriverTools.psm1"
 # FAT32 cannot hold a file of 4 GB or more, and Windows will not format a FAT32 volume above 32 GB,
 # so bigger sticks get a partition safely under that.
 $Fat32MaxFileSize = 4GB - 1
@@ -82,6 +83,15 @@ function Add-AnswerFileAndProject {
     Copy-Item -LiteralPath $LGPOExe -Destination (Join-Path $Payload "LGPO.exe") -Force
     If ($MachineFile) {
         Copy-Item -LiteralPath $MachineFile -Destination (Join-Path $Payload "machine.psd1") -Force
+    }
+    # The Driver set is replaced whole, like the Overlay, and one from an earlier run does not stay behind.
+    $PayloadDrivers = Join-Path $Payload "Drivers"
+    If (Test-Path -LiteralPath $PayloadDrivers) {
+        Remove-Item -LiteralPath $PayloadDrivers -Recurse -Force
+    }
+    If ($DriverSet) {
+        Write-Host "Copying the Driver set ($($DriverSet.InfCount) driver package(s))."
+        Copy-Item -LiteralPath $DriverSet.Path -Destination $PayloadDrivers -Recurse
     }
 }
 
@@ -127,15 +137,20 @@ function Initialize-UsbInstallMedia {
         }
 
         $IsoSize = (Get-ChildItem -LiteralPath $IsoRoot -Recurse -File | Measure-Object -Property Length -Sum).Sum
+        $DriverSetSize = 0
+        If ($DriverSet) { $DriverSetSize = $DriverSet.Size }
         $Capacity = [math]::Min($Disk.Size, $Fat32MaxVolumeSize)
-        If ($IsoSize -gt ($Capacity * 0.95)) {
-            throw "The ISO holds $([math]::Round($IsoSize / 1GB, 1)) GB, which will not fit on disk $($Disk.Number). Nothing was changed."
+        If (($IsoSize + $DriverSetSize) -gt ($Capacity * 0.95)) {
+            throw "The ISO holds $([math]::Round($IsoSize / 1GB, 1)) GB and the Driver set $([math]::Round($DriverSetSize / 1GB, 1)) GB, which will not fit on disk $($Disk.Number). Nothing was changed."
         }
 
         Write-Warning "Everything on disk $($Disk.Number) ($($Disk.FriendlyName), $([math]::Round($Disk.Size / 1GB, 1)) GB) will be erased."
         $ExistingDrives = @(Get-Partition -DiskNumber $Disk.Number -ErrorAction SilentlyContinue | Where-Object DriveLetter | ForEach-Object { "$($_.DriveLetter):" })
         If ($ExistingDrives) {
             Write-Warning "It currently holds drive(s) $($ExistingDrives -join ', ')."
+        }
+        If ($DriverSet -and ($ExistingDrives | Where-Object { $DriverSet.Path.StartsWith($_, [StringComparison]::OrdinalIgnoreCase) })) {
+            throw "The Driver set at $($DriverSet.Path) is on the disk that would be erased. Copy it somewhere else first. Nothing was changed."
         }
         If ((Read-Host -Prompt "Type ERASE $($Disk.Number) to continue") -cne "ERASE $($Disk.Number)") {
             throw "Not confirmed. Nothing was changed."
@@ -211,6 +226,28 @@ If ($PSCmdlet.ParameterSetName -eq "Usb") {
 
 If ($MachineFile -and -Not(Test-Path -LiteralPath $MachineFile)) {
     throw "Cannot find the machine file at $MachineFile."
+}
+
+# The Driver set, when the machine file names one. A folder that is missing or holds no driver package
+# stops the build here, before anything is downloaded, written or erased.
+$DriverSet = $null
+If ($MachineFile) {
+    Import-Module (Join-Path $PSScriptRoot "DriverTools.psm1") -Force
+    $MachineFilePath = (Resolve-Path -LiteralPath $MachineFile).ProviderPath
+    $DriverFolder = Read-DriverSetting -Machine (Import-PowerShellDataFile -LiteralPath $MachineFilePath) -MachineFolder (Split-Path $MachineFilePath -Parent)
+    If ($DriverFolder) {
+        $DriverSet = Test-DriverSet -Path $DriverFolder
+        # The copy on the media is replaced whole, so the media's own copy cannot be the source.
+        If ($StagingFolder) {
+            $StagedDrivers = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath((Join-Path (Join-Path $StagingFolder "customize-windows") "Drivers"))
+            If (($DriverSet.Path + [System.IO.Path]::DirectorySeparatorChar).StartsWith($StagedDrivers + [System.IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase)) {
+                throw "The Driver set at $($DriverSet.Path) is the copy inside the staging folder, which this run replaces. Name the folder it was copied from. Nothing was changed."
+            }
+        }
+        foreach ($Folder in $DriverSet.InstallerOnly) {
+            Write-Warning "Driver set: '$Folder' holds an installer and no driver package (.inf), so it will do nothing on the new machine. Extract the driver from the installer, or run the installer yourself afterwards."
+        }
+    }
 }
 
 If ($LGPOExe) {

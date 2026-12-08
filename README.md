@@ -11,7 +11,8 @@ It is one person's configuration, published as it is. The choices are hard-coded
 - **Windows Enterprise, 64-bit Intel or AMD (x64).** The current Windows 11 release (26H2), or Windows 10 22H2. The answer file does nothing on ARM64.
 - An unmodified Enterprise ISO, and a product key if the machine should activate.
 - A USB stick of 16 GB or more, and a Windows machine to prepare it on, with a copy of this repository (clone it or download it as a zip).
-- A wired network connection on the new machine. Windows Setup's Wi-Fi screen is skipped.
+- A network connection on the new machine for installing software (steps 5 and 6) and for activation. Windows Setup and first logon need none. Windows Setup's Wi-Fi screen is skipped; connect to Wi-Fi from the taskbar after first logon.
+- Optionally, drivers the machine needs that Windows does not provide: see [Drivers](#drivers).
 - Optionally, for Office: a volume licence for Office LTSC Professional Plus 2024, and its product key (a MAK) if Office should activate itself.
 
 **Pro and Home are not supported.** Windows honours the policies that turn off consumer content, Windows Spotlight, optional diagnostic data and preinstalled apps only on its Enterprise and Education editions; on Pro and Home it ignores them without saying so. (Education is not a Target either: it has not been tried.) The script stops on anything but Enterprise rather than leave a machine that looks configured and is not. See [ADR 0002](docs/adr/0002-own-overlay-on-enterprise-not-a-community-tool.md).
@@ -32,6 +33,8 @@ Copy `machine.example.psd1` to `machine.psd1` and fill in the computer name, the
 
 The software installed in step 5 is the **Loadout**, listed in [`Loadout.psd1`](Loadout.psd1). Edit it now; the media gets a copy. To give this machine only part of it, set `LoadoutGroups` or `LoadoutSkip` in `machine.psd1`.
 
+A machine that needs drivers Windows does not provide gets them from a `Drivers` folder named in `machine.psd1`; see [Drivers](#drivers).
+
 A machine gets Office only if `machine.psd1` has an `Office` block. `Office = @{ }` is enough; the product key, the apps and a default save folder are optional values in it.
 
 ### 2. Build the media
@@ -43,19 +46,22 @@ Set-ExecutionPolicy -Scope Process Bypass    # allows these scripts in this wind
 .\New-InstallMedia.ps1 -IsoPath C:\path\to\windows-enterprise.iso -MachineFile .\machine.psd1
 ```
 
-The script lists the USB disks, asks which one to use, and erases it only after you type `ERASE` and its number. It copies the ISO onto the stick unchanged (splitting the install image where FAT32 requires it), then adds the answer file and a `customize-windows` folder holding these scripts, the Overlay, `LGPO.exe` (downloaded from Microsoft) and `machine.psd1`.
+The script lists the USB disks, asks which one to use, and erases it only after you type `ERASE` and its number. It copies the ISO onto the stick unchanged (splitting the install image where FAT32 requires it), then adds the answer file and a `customize-windows` folder holding these scripts, the Overlay, `LGPO.exe` (downloaded from Microsoft), `machine.psd1` and the Driver set, if the machine has one.
 
 ### 3. Install Windows
 
-Boot the new machine from the stick. Windows Setup asks one thing: which disk to install to. Language, keyboard (US English), edition, computer name, time zone, privacy choices and the local administrator account come from the answer file. No Microsoft account is asked for.
+Boot the new machine from the stick. No network is needed. Windows Setup asks one thing: which disk to install to. If it lists no disk, it needs a storage driver: see [Drivers](#drivers). Language, keyboard (US English), edition, computer name, time zone, privacy choices and the local administrator account come from the answer file. No Microsoft account is asked for.
 
 ### 4. First logon
 
 Leave the stick in. Windows signs in to the new account once, with an empty password, and opens a window that:
 
 1. makes you set a password;
-2. applies the Overlay (with Office's part, if the machine gets Office), disables a handful of unused services, uninstalls OneDrive, installs the product key and activates, and enables WSL and (on physical machines) Hyper-V;
-3. offers to restart.
+2. applies the Overlay (with Office's part, if the machine gets Office), disables a handful of unused services, uninstalls OneDrive, installs the product key and activates if it can, and enables WSL and (on physical machines) Hyper-V;
+3. installs the Driver set, if the machine has one;
+4. offers to restart.
+
+None of it needs a network: without one, Windows activates by itself once it is online.
 
 Restart and sign in. On Windows 11 the preinstalled apps are removed at that sign-in; on Windows 10 they are already gone. A log is kept in `%TEMP%\customize-windows-FirstLogon.log`.
 
@@ -113,6 +119,32 @@ How Office behaves is set by policy in `Overlay/Office.txt`, applied at first lo
 ### 7. Check
 
 Go through the [Quiet checklist](docs/quiet-checklist.md).
+
+## Drivers
+
+Windows carries drivers for most hardware and Windows Update delivers most of the rest. The **Driver set** is for what neither provides: typically a network adapter Windows cannot use out of the box, which leaves the machine unable to fetch anything else.
+
+Download those drivers from the manufacturer, put them in one folder, and name it in `machine.psd1`:
+
+```powershell
+Drivers = 'C:\Drivers\EXAMPLE-PC'
+```
+
+- **Driver packages only.** Windows takes a driver as an `.inf` file with the files beside it. A driver that comes as an installer has to be extracted first (many vendors offer a separate "driver only" download); the build warns about a folder that holds an installer and no `.inf`. Drivers that exist only as a program to run are yours to install afterwards.
+- **Only what this machine needs.** Windows keeps every driver it is given, whether or not the machine has the device.
+- **Signed drivers.** Windows refuses an unsigned driver and asks before trusting a publisher it does not know. Nothing here overrides either.
+
+The build copies the folder to `customize-windows\Drivers` on the stick, and first logon gives each driver to Windows with `pnputil`. Windows uses one only on a device it matches, and only if it ranks better than the driver already there. The window ends with a table of what happened to each; the log is `%TEMP%\customize-windows-Drivers.log`. Nothing is ever removed, and Windows Update may later replace a driver with a better one.
+
+To run it again, from an elevated PowerShell window:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File D:\customize-windows\Install-Drivers.ps1
+```
+
+### When Windows Setup lists no disk
+
+Some machines (those using Intel VMD or RST storage, for example) need a storage driver before Windows Setup can see the disk. Put it in the Driver set like any other, and in Windows Setup choose **Load driver**, then browse to its folder under `customize-windows\Drivers` on the stick. First logon is too late for this one driver, so that click is by hand.
 
 ## Virtual machines
 

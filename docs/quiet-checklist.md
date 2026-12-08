@@ -10,6 +10,8 @@ Lines marked (11) apply to Windows 11 only.
 - [ ] No Microsoft account, network or privacy screens appeared.
 - [ ] The account has the password set at first logon.
 - [ ] `%TEMP%\customize-windows-FirstLogon.log` reports no failed steps.
+- [ ] Windows Setup and first logon finished with no network connected.
+- [ ] On a machine with a Driver set, `%TEMP%\customize-windows-Drivers.log` reports no failed driver.
 
 ## Quiet
 

@@ -26,7 +26,7 @@ Describe 'New-InstallMedia.ps1 -StagingFolder' {
     }
 
     It 'puts <_> where the first-logon flow looks for it' -ForEach @(
-        'FirstLogon.ps1', 'Customize-Windows.ps1', 'Install-Loadout.ps1', 'LoadoutTools.psm1', 'Loadout.psd1', 'Install-Office.ps1', 'OfficeTools.psm1', 'LGPO.exe', 'machine.psd1', 'Overlay/Machine.txt', 'Overlay/User.txt', 'Overlay/Windows11.txt', 'Overlay/Windows10.txt', 'Overlay/Office.txt'
+        'FirstLogon.ps1', 'Customize-Windows.ps1', 'Install-Loadout.ps1', 'LoadoutTools.psm1', 'Loadout.psd1', 'Install-Office.ps1', 'OfficeTools.psm1', 'Install-Drivers.ps1', 'DriverTools.psm1', 'LGPO.exe', 'machine.psd1', 'Overlay/Machine.txt', 'Overlay/User.txt', 'Overlay/Windows11.txt', 'Overlay/Windows10.txt', 'Overlay/Office.txt'
     ) {
         Join-Path $script:Payload $_ | Should -Exist
     }
@@ -52,6 +52,73 @@ Describe 'New-InstallMedia.ps1 -StagingFolder' {
         $arguments = @{ StagingFolder = $script:Stage; MachineFile = $script:Machine; LGPOExe = $script:Lgpo }
         { & $script:Script @arguments } | Should -Not -Throw
         Join-Path $script:Payload 'Overlay/Overlay' | Should -Not -Exist
+    }
+}
+
+Describe 'New-InstallMedia.ps1 with a Driver set' {
+    BeforeAll {
+        $script:Drivers = Join-Path $TestDrive 'drivers'
+        foreach ($file in 'net/e1.inf', 'net/e1.sys', 'gpu/setup.exe') {
+            $path = Join-Path $script:Drivers $file
+            New-Item -ItemType Directory -Path (Split-Path $path -Parent) -Force | Out-Null
+            Set-Content -LiteralPath $path -Value $file
+        }
+        function Add-MachineFile {
+            param([string]$Name, [string]$Drivers)
+            $path = Join-Path $TestDrive $Name
+            $line = if ($Drivers) { "; Drivers = '$Drivers'" } else { '' }
+            Set-Content -LiteralPath $path -Value "@{ ComputerName = 'STAGE-PC'; AccountName = 'stager'; TimeZone = 'UTC'$line }"
+            $path
+        }
+        $script:DriverStage = Join-Path $TestDrive 'driver-stage'
+        $arguments = @{ StagingFolder = $script:DriverStage; MachineFile = (Add-MachineFile 'with.psd1' $script:Drivers); LGPOExe = $script:Lgpo }
+        & $script:Script @arguments 3>&1 | Out-Null
+    }
+
+    It 'puts the whole Driver set where its installer looks for it' {
+        foreach ($file in 'net/e1.inf', 'net/e1.sys', 'gpu/setup.exe') {
+            Join-Path $script:DriverStage "customize-windows/Drivers/$file" | Should -Exist
+        }
+    }
+
+    It 'warns about a folder that holds an installer and no driver package' {
+        $arguments = @{ StagingFolder = $script:DriverStage; MachineFile = (Join-Path $TestDrive 'with.psd1'); LGPOExe = $script:Lgpo }
+        $warnings = & $script:Script @arguments 3>&1 | Where-Object { $_ -is [System.Management.Automation.WarningRecord] }
+        "$warnings" | Should -Match "'gpu' holds an installer"
+        Join-Path $script:DriverStage 'customize-windows/Drivers/Drivers' | Should -Not -Exist
+    }
+
+    It 'takes a relative Drivers path from the folder the machine file is in' {
+        $stage = Join-Path $TestDrive 'relative-stage'
+        $arguments = @{ StagingFolder = $stage; MachineFile = (Add-MachineFile 'relative.psd1' 'drivers'); LGPOExe = $script:Lgpo }
+        & $script:Script @arguments 3>&1 | Out-Null
+        Join-Path $stage 'customize-windows/Drivers/net/e1.inf' | Should -Exist
+    }
+
+    It 'takes the Driver set off media rebuilt for a machine without one' {
+        $arguments = @{ StagingFolder = $script:DriverStage; MachineFile = (Add-MachineFile 'without.psd1'); LGPOExe = $script:Lgpo }
+        & $script:Script @arguments
+        Join-Path $script:DriverStage 'customize-windows/Drivers' | Should -Not -Exist
+    }
+
+    It 'refuses to take the Driver set from the copy it is about to replace' {
+        $stage = Join-Path $TestDrive 'self-stage'
+        $staged = Join-Path $stage 'customize-windows/Drivers'
+        $arguments = @{ StagingFolder = $stage; MachineFile = (Add-MachineFile 'first.psd1' $script:Drivers); LGPOExe = $script:Lgpo }
+        & $script:Script @arguments 3>&1 | Out-Null
+        $arguments.MachineFile = Add-MachineFile 'self.psd1' $staged
+        { & $script:Script @arguments 3>&1 | Out-Null } | Should -Throw '*inside the staging folder*'
+        Join-Path $staged 'net/e1.inf' | Should -Exist
+    }
+
+    It 'stops before touching anything when the Driver set <Name>' -ForEach @(
+        @{ Name = 'is missing'; Folder = 'no-such-drivers'; Message = '*Cannot find the Driver set*' }
+        @{ Name = 'holds no driver package'; Folder = 'drivers/gpu'; Message = '*no driver package (.inf)*' }
+    ) {
+        $stage = Join-Path $TestDrive "never-$Folder".Replace('/', '-')
+        $arguments = @{ StagingFolder = $stage; MachineFile = (Add-MachineFile 'bad.psd1' $Folder); LGPOExe = $script:Lgpo }
+        { & $script:Script @arguments } | Should -Throw $Message
+        $stage | Should -Not -Exist
     }
 }
 
