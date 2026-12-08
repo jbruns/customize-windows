@@ -18,6 +18,11 @@
     # Optional. Loadout packages this machine does not get, by winget identifier.
     # LoadoutSkip = 'Valve.Steam', 'GOG.Galaxy'
 
+    # Optional. The machine's Driver set: a folder of drivers this machine needs and Windows does not
+    # provide, as driver packages (.inf files with what they come with), not installers. The media gets
+    # a copy and first logon installs it. A relative path starts from this file's folder.
+    # Drivers = 'C:\Drivers\EXAMPLE-PC'
+
     # Optional. With an Office block the machine gets Office (Office LTSC Professional Plus 2024, see
     # docs/adr/0005) and Office's part of the Overlay. "Office = @{ }" takes every default.
     # Office = @{

@@ -21,8 +21,12 @@ The owner's taste in how the shell looks and behaves (taskbar, menus, Explorer).
 _Avoid_: Tweaks, customisation
 
 **Provisioning**:
-Making a Quiet machine useful to its owner: activation, optional features, and installing Office and the Loadout. Part of the install procedure but separate from Quiet.
+Making a Quiet machine useful to its owner: activation, optional features, and installing the Driver set, Office and the Loadout. Part of the install procedure but separate from Quiet.
 _Avoid_: Setup
+
+**Driver set**:
+The drivers an owner supplies for one machine because Windows does not provide them, either on its install media or through Windows Update. The owner's choice and the owner's files: the project carries them to the machine and keeps none itself. A driver that comes only as a program to run is not in it, and is the owner's own business.
+_Avoid_: Driver pack, driver injection
 
 **Office**:
 Microsoft's desktop Office apps, in the volume-licensed long-term servicing edition. The one product besides Windows that the project makes Quiet; a machine has it only if its owner asks for it. Not part of the Loadout.

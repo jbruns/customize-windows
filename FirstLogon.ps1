@@ -7,9 +7,11 @@
     This script then:
       1. makes the owner set a real password;
       2. runs Customize-Windows.ps1, which applies the Overlay before anything else;
-      3. offers to restart.
+      3. runs Install-Drivers.ps1, which installs the Driver set if the media carries one;
+      4. offers to restart.
 
-    The rest of Provisioning (Install-Loadout.ps1, Install-Office.ps1) and Personalisation are not run here.
+    None of this needs a network. The rest of Provisioning (Install-Loadout.ps1, Install-Office.ps1),
+    which does, and Personalisation are not run here.
 #>
 [CmdletBinding()]
 param (
@@ -85,13 +87,24 @@ Catch {
     Write-Warning $_.Exception.Message
 }
 
+# The Driver set goes on after the Overlay and whatever became of it: a machine with no network driver
+# needs this one to get any further. It does nothing on media that carries no Driver set.
+Try {
+    & (Join-Path $PSScriptRoot "Install-Drivers.ps1")
+    If ($LASTEXITCODE -ne 0) { $Succeeded = $false }
+}
+Catch {
+    Write-Warning "Installing the Driver set failed: $($_.Exception.Message)"
+    $Succeeded = $false
+}
+
 Stop-Transcript | Out-Null
 Write-Host ""
 If ($Succeeded) {
     Write-Host "Done. Windows needs a restart to finish. A log is at $LogFile."
 }
 Else {
-    Write-Host "Finished with errors; see above and the log at $LogFile. Customize-Windows.ps1 is safe to run again."
+    Write-Host "Finished with errors; see above and the log at $LogFile. Customize-Windows.ps1 and Install-Drivers.ps1 are safe to run again."
 }
 Read-Host -Prompt "Press Enter to restart, or close this window to restart later" | Out-Null
 # A short delay lets the answer file's own cleanup finish after this window closes.
