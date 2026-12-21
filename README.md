@@ -21,6 +21,7 @@ It is one person's configuration, published as it is. The choices are hard-coded
 
 - **Quiet**: no account prompt in Windows Setup, no ads, tips or suggestions, no Copilot or Recall, a silent Edge, required diagnostic data only, no restart or feature upgrade you did not choose, and the preinstalled apps nobody asked for removed. Xbox and Game Bar are left alone.
 - **Office**, on machines that ask for it: Word, Excel, PowerPoint and classic Outlook from the feature-frozen LTSC edition, with no first-run screens, feedback prompts, optional diagnostic data or sign-in and OneDrive prompts. A retail or subscription Office is not supported; see [ADR 0005](docs/adr/0005-office-ltsc-not-the-retail-subscription.md).
+- **Firefox**, which the Loadout installs: no welcome pages, sponsored content, recommendations, studies, telemetry or save-password prompts, AI features off until you turn one on, and uBlock Origin installed. Mozilla takes its [Terms of Use](https://www.mozilla.org/about/legal/terms/firefox/) as accepted. Nothing that web pages rely on is turned off; see [ADR 0006](docs/adr/0006-quiet-firefox-by-policy-not-a-generated-profile.md).
 - **Protection**: the few security settings worth having at home that Windows leaves off, such as attack surface reduction rules and a lock after 15 minutes idle. Microsoft's Security Baseline is not applied; see [ADR 0001](docs/adr/0001-drop-the-security-baseline.md).
 
 Quiet and Protection live in the **Overlay**, a few text files of policy settings in [`Overlay/`](Overlay). [`docs/overlay-report.md`](docs/overlay-report.md) lists every setting by its Group Policy name. [`GLOSSARY.md`](GLOSSARY.md) defines the terms.
@@ -167,9 +168,9 @@ Attach `answer.iso` as a second DVD drive, keep it attached through first logon,
 
 Edit the files in `Overlay/`: `Machine.txt` and `User.txt` go on every machine, `Windows11.txt` or `Windows10.txt` on that Windows only, and `Office.txt` on machines that get Office. Each entry is four lines in [LGPO text format](https://www.microsoft.com/en-us/download/details.aspx?id=55319), under a comment naming its Group Policy setting.
 
-- Every push is checked against Microsoft's policy definitions; an entry that no policy defines, or a value the policy does not allow, fails the build.
+- Every push is checked against Microsoft's and Mozilla's policy definitions; an entry that no policy defines, or a value the policy does not allow, fails the build.
 - The same run produces a fresh `docs/overlay-report.md` as the `overlay-report` artifact. Commit it with the change.
-- A weekly workflow opens an issue when Microsoft publishes new policy definitions for Windows 11, Edge or Office.
+- A weekly workflow opens an issue when new policy definitions are published for Windows 11, Edge, Office or Firefox.
 
 ### Windows Update and the feature release
 

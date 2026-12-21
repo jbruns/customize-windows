@@ -230,3 +230,27 @@ Describe 'Microsoft Edge sign-in and sync' {
             Should -BeNullOrEmpty
     }
 }
+
+Describe 'Mozilla Firefox' {
+    BeforeAll {
+        $script:Firefox = @(Read-OverlayFile -Path (Join-Path $script:OverlayDirectory 'Machine.txt')) |
+            Where-Object { $_.Key -like 'Software\Policies\Mozilla\Firefox*' }
+    }
+
+    It 'leaves what web pages, updates and sync rely on as Mozilla ships it (docs/adr/0006)' {
+        $script:Firefox.Count | Should -BeGreaterThan 0
+        $forbidden = 'Cookies', 'EnableTrackingProtection', 'Preferences', 'Permissions', 'EncryptedMediaExtensions', 'DNSOverHTTPS',
+            'HttpsOnlyMode', 'HardwareAcceleration', 'NetworkPrediction', 'CaptivePortal', 'WebsiteFilter', 'SanitizeOnShutdown',
+            'PrivateBrowsingModeAvailability', 'DisableAppUpdate', 'AppAutoUpdate', 'AppUpdatePin', 'ManualAppUpdateOnly',
+            'DisableSystemAddonUpdate', 'DisableRemoteSettingsAndAcceptSecurityConsequences', 'DisableFirefoxAccounts'
+        $script:Firefox | Where-Object { $_.Value -in $forbidden -or (($_.Key -replace '^Software\\Policies\\Mozilla\\Firefox\\?') -split '\\')[0] -in $forbidden } |
+            Should -BeNullOrEmpty
+    }
+
+    It 'installs uBlock Origin from Mozilla, and lets the owner turn it off' {
+        $settings = ($script:Firefox | Where-Object { $_.Value -eq 'ExtensionSettings' }).Action -replace '^SZ:' | ConvertFrom-Json
+        @($settings.PSObject.Properties).Count | Should -Be 1
+        $settings.'uBlock0@raymondhill.net'.installation_mode | Should -Be 'normal_installed'
+        $settings.'uBlock0@raymondhill.net'.install_url | Should -BeLike 'https://addons.mozilla.org/*'
+    }
+}

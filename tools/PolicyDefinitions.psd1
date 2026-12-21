@@ -1,7 +1,7 @@
-# Where Microsoft's policy definitions come from, and the Overlay values that are not ADMX policies.
+# Where the policy definitions (Microsoft's and Mozilla's) come from, and the Overlay values that are not ADMX policies.
 @{
     # Shown in the report.
-    Description = 'the Windows 11 26H2, Microsoft Edge 158, Windows Notepad and Office (5568.1000) administrative templates'
+    Description = 'the Windows 11 26H2, Microsoft Edge 158, Windows Notepad, Office (5568.1000) and Firefox (v8.5) administrative templates'
 
     Sources     = @(
         @{
@@ -30,6 +30,13 @@
             PageId = 49030
             Release = '5568.1000'
             Url  = 'https://download.microsoft.com/download/cd208613-5ca8-445f-9855-5081666d124e/admintemplates_x64_5568_1000_en-us.exe'
+        }
+        @{
+            Name = 'Mozilla Firefox v8.5'
+            Type = 'Zip'
+            # The templates' own version, not Firefox's. The watch workflow looks at Mozilla's latest release of them.
+            Tag  = 'v8.5'
+            Url  = 'https://github.com/mozilla/policy-templates/releases/download/v8.5/policy_templates_v8.5.zip'
         }
     )
 

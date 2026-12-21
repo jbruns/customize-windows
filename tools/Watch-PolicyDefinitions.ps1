@@ -3,7 +3,7 @@
     Looks for policy definitions newer than the ones the Overlay is checked against, and opens an issue listing the new policies.
 
 .DESCRIPTION
-    For Windows 11, Microsoft Edge and Office, finds Microsoft's newest published administrative templates. When
+    For Windows 11, Microsoft Edge, Office and Firefox, finds the newest published administrative templates. When
     they are newer than the source pinned in tools/PolicyDefinitions.psd1 and no issue exists for that
     release yet, it compares the two and opens a needs-triage issue. The issue is the record that a
     release has been seen: one release, one issue.
@@ -57,6 +57,13 @@ function Find-Release {
             $Feed = Get-WebText "https://edgeupdates.microsoft.com/api/products?view=enterprise" | ConvertFrom-Json
             return Select-EdgePolicyRelease -Product $Feed -PinnedVersion $Pinned.Version
         }
+        If ($Pinned.ContainsKey("Tag")) {
+            # Signed in when it can be: GitHub allows few anonymous requests from a shared address.
+            $Headers = @{}
+            If ($env:GH_TOKEN) { $Headers.Authorization = "Bearer $env:GH_TOKEN" }
+            $Latest = Invoke-RestMethod -Uri "https://api.github.com/repos/mozilla/policy-templates/releases/latest" -Headers $Headers -UserAgent $UserAgent -TimeoutSec 60
+            return Select-FirefoxTemplateRelease -Release $Latest -PinnedTag $Pinned.Tag
+        }
         If ($Pinned.ContainsKey("Release")) {
             return Read-OfficeTemplatePage -Html (Get-WebText "https://www.microsoft.com/en-us/download/details.aspx?id=$($Pinned.PageId)") -Id $Pinned.PageId -PinnedRelease $Pinned.Release
         }
@@ -98,7 +105,7 @@ If ($Release) {
 }
 Else {
     # Only sources that say how to recognise a newer release are watched.
-    foreach ($Pinned in @($Config.Sources | Where-Object { $_.ContainsKey("Version") -or $_.ContainsKey("DownloadId") -or $_.ContainsKey("Release") })) {
+    foreach ($Pinned in @($Config.Sources | Where-Object { $_.ContainsKey("Version") -or $_.ContainsKey("DownloadId") -or $_.ContainsKey("Release") -or $_.ContainsKey("Tag") })) {
         $Newer = Find-Release -Pinned $Pinned
         If ($Newer) { $Found += @{ Release = $Newer; Pinned = $Pinned } }
         Else { Write-Host "$($Pinned.Name): nothing newer found." }

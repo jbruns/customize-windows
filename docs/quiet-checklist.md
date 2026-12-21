@@ -38,6 +38,18 @@ Lines marked (11) apply to Windows 11 only.
 - [ ] Gone: Clipchamp, Copilot, Microsoft 365 Copilot, Feedback Hub, News, Weather, Solitaire, Sticky Notes, Outlook, Teams, To Do, Photos, Paint, Media Player, Sound Recorder, Quick Assist, Get Help, Get Started, People, Power Automate, Dev Home, Clock, Mail and Calendar, Maps, Phone Link, Movies & TV. On Windows 10 also OneNote, Messaging and Skype; Copilot, Teams, To Do and Dev Home do not exist there.
 - [ ] Still there: Calculator, Camera, Notepad, Snipping Tool, the Xbox apps, and Terminal (11).
 
+## Firefox
+
+After the Loadout is installed.
+
+- [ ] Firefox opens with no welcome, terms or default-browser screens.
+- [ ] The new tab page shows search and your own shortcuts: nothing sponsored, no stories, weather or widgets.
+- [ ] `about:policies` lists the policies and has no Errors page.
+- [ ] uBlock Origin is installed, and can be turned off.
+- [ ] Saving a password is not offered, and no AI chatbot is in the sidebar.
+- [ ] Signing in to Claude works, both with an email address and with Google. So do your bank and a video call.
+- [ ] Settings shows updates installing automatically, and signing in to Firefox sync works.
+
 ## Office
 
 Only on a machine whose machine file has an `Office` block, after `Install-Office.ps1`.
