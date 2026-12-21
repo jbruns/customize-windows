@@ -141,3 +141,30 @@ Describe 'New-InstallMedia.ps1 safety' {
         { & $script:Script @arguments } | Should -Throw '*Windows*'
     }
 }
+
+Describe 'New-InstallMedia.ps1 finding LGPO.exe' {
+    BeforeAll {
+        # A clone in a folder called customize-windows, as git names it.
+        $script:Clone = Join-Path $TestDrive 'clone/customize-windows'
+        New-Item -ItemType Directory -Path $script:Clone -Force | Out-Null
+        foreach ($item in Get-ChildItem -LiteralPath $script:Root -File | Where-Object { $_.Extension -in '.ps1', '.psm1' -or $_.Name -eq 'Loadout.psd1' }) {
+            Copy-Item -LiteralPath $item.FullName -Destination $script:Clone
+        }
+        foreach ($folder in 'Overlay', 'AnswerFile') {
+            Copy-Item -LiteralPath (Join-Path $script:Root $folder) -Destination $script:Clone -Recurse
+        }
+        # What an earlier staging folder inside the clone leaves, and what the download unpacks to.
+        foreach ($place in @{ Folder = 'answer/customize-windows'; Text = 'staged' }, @{ Folder = 'LGPO_30'; Text = 'downloaded' }) {
+            $folder = Join-Path $script:Clone $place.Folder
+            New-Item -ItemType Directory -Path $folder -Force | Out-Null
+            Set-Content -LiteralPath (Join-Path $folder 'LGPO.exe') -Value $place.Text
+        }
+    }
+
+    It 'uses the downloaded copy, not a staged one, in a clone called customize-windows' {
+        Mock Invoke-WebRequest { throw 'It tried to download LGPO.' }
+        $stage = Join-Path $TestDrive 'lgpo-stage'
+        & (Join-Path $script:Clone 'New-InstallMedia.ps1') -StagingFolder $stage -MachineFile $script:Machine
+        Get-Content -LiteralPath (Join-Path $stage 'customize-windows/LGPO.exe') | Should -Be 'downloaded'
+    }
+}

@@ -58,8 +58,9 @@ $Fat32MaxVolumeSize = 31GB
 
 function Find-LGPO {
     # Copies inside an earlier staging folder do not count: copying one onto itself fails.
+    # Only the path below this script is looked at, as this project's own folder is usually called customize-windows too.
     (Get-ChildItem -Path $PSScriptRoot -File -Filter "LGPO.exe" -Recurse |
-        Where-Object { $_.FullName -notmatch '[\\/]customize-windows[\\/]' } | Select-Object -First 1).FullName
+        Where-Object { $_.FullName.Substring($PSScriptRoot.Length) -notmatch '[\\/]customize-windows[\\/]' } | Select-Object -First 1).FullName
 }
 
 # Adds the answer file and this project to the root of the media (or the staging folder).
