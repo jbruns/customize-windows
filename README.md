@@ -20,7 +20,7 @@ It is one person's configuration, published as it is. The choices are hard-coded
 ## What you get
 
 - **Quiet**: no account prompt in Windows Setup, no ads, tips or suggestions, no Copilot or Recall, a silent Edge, required diagnostic data only, no restart or feature upgrade you did not choose, and the preinstalled apps nobody asked for removed. Xbox and Game Bar are left alone.
-- **Office**, on machines that ask for it: Word, Excel, PowerPoint and classic Outlook from the feature-frozen LTSC edition, with no first-run screens, feedback prompts, optional diagnostic data or sign-in and OneDrive prompts. A retail or subscription Office is not supported; see [ADR 0005](docs/adr/0005-office-ltsc-not-the-retail-subscription.md).
+- **Office**, on machines that ask for it: Word, Excel, PowerPoint and classic Outlook from the feature-frozen LTSC edition, with no first-run screens, feedback prompts, optional diagnostic data or OneDrive prompts. A retail or subscription Office is not supported; see [ADR 0005](docs/adr/0005-office-ltsc-not-the-retail-subscription.md).
 - **Protection**: the few security settings worth having at home that Windows leaves off, such as attack surface reduction rules and a lock after 15 minutes idle. Microsoft's Security Baseline is not applied; see [ADR 0001](docs/adr/0001-drop-the-security-baseline.md).
 
 Quiet and Protection live in the **Overlay**, a few text files of policy settings in [`Overlay/`](Overlay). [`docs/overlay-report.md`](docs/overlay-report.md) lists every setting by its Group Policy name. [`GLOSSARY.md`](GLOSSARY.md) defines the terms.
@@ -115,6 +115,14 @@ winget fetches and checks Microsoft's Office Deployment Tool (its `Microsoft.Off
 - **`-DirectDownload`** is for a hash mismatch. Microsoft replaces the Office Deployment Tool every month or two and winget's manifest follows days or weeks later; until it does, winget refuses the download, and it cannot be told to skip that check from an elevated window. With this switch the script fetches the tool from Microsoft itself and runs it only if it carries a valid Microsoft signature.
 
 How Office behaves is set by policy in `Overlay/Office.txt`, applied at first logon, not by the installer. The log is `%TEMP%\customize-windows-Office.log`.
+
+If you add the `Office` block, or change its default save folder, after first logon, apply the Overlay again before you install or open Office. From an elevated PowerShell window:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File D:\customize-windows\Customize-Windows.ps1
+```
+
+Signing in to Office is allowed, because Outlook needs it to connect a Microsoft-hosted mailbox, personal or work. Nothing else needs an account.
 
 ### 7. Check
 
