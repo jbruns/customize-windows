@@ -55,11 +55,11 @@ After the Loadout is installed.
 Only on a machine whose machine file has an `Office` block, after `Install-Office.ps1`.
 
 - [ ] Word, Excel, PowerPoint and Outlook open straight into the app: no sign-in, privacy, "what's new" or first-run screens.
-- [ ] File > Account shows "Office LTSC Professional Plus 2024", activated if a product key was given, with no sign-in button and no Microsoft 365 Insider option.
+- [ ] File > Account shows "Office LTSC Professional Plus 2024", activated if a product key was given, with no Microsoft 365 Insider option.
 - [ ] The privacy settings (File > Account > Account Privacy, or File > Options > Trust Center > Privacy Options) show optional diagnostic data and the content-analysing and optional connected experiences off and not changeable. Online templates and help still work.
 - [ ] File > Save As offers This PC and Browse, and no OneDrive or SharePoint. With a default save folder in the machine file, it starts there.
 - [ ] No feedback button (the smiley) and no survey prompts.
-- [ ] Outlook shows no "Try the new Outlook" toggle, and adding a mail account works.
+- [ ] Outlook shows no "Try the new Outlook" toggle, and adding a mail account works, including a Microsoft-hosted mailbox (personal or work).
 - [ ] File > Account > Update Options shows updates enabled, and Update Now finds or installs updates.
 - [ ] No OneDrive, Teams or new Outlook was installed with Office, and no app the machine file did not name.
 

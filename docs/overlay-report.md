@@ -288,7 +288,7 @@ Policy names come from the Windows 11 26H2, Microsoft Edge 158, Windows Notepad,
 | Hide the “Try the new Outlook” toggle in Outlook | Enabled | `Software\Policies\Microsoft\Office\16.0\Outlook\Options\General!HideNewOutlookToggle` = `DWORD:1` |
 | Manage user setting for new Outlook automatic migration | Disabled | `Software\Policies\Microsoft\Office\16.0\Outlook\Preferences!NewOutlookMigrationUserSetting` = `DWORD:0` |
 | Manage automatic setup of classic Outlook accounts in new Outlook | Disabled | `Software\Policies\Microsoft\Office\16.0\Outlook\Preferences!NewOutlookAutomaticSetupUserSetting` = `DWORD:0` |
-| Block signing into Office | Block signing into Office: None allowed | `Software\Policies\Microsoft\Office\16.0\Common\SignIn!SignInOptions` = `DWORD:3` |
+| Block signing into Office | Block signing into Office: Both IDs allowed | `Software\Policies\Microsoft\Office\16.0\Common\SignIn!SignInOptions` = `DWORD:0` |
 | Show OneDrive Sign In | Disabled | `Software\Policies\Microsoft\Office\16.0\Common\General!SkyDriveSignInOption` = `DWORD:0` |
 | Hide Microsoft cloud-based file locations in the Backstage view | Online Storage Filter Value: 3 | `Software\Policies\Microsoft\Office\16.0\Common\Internet!OnlineStorage` = `DWORD:3` |
 
