@@ -16,8 +16,12 @@
 [CmdletBinding()]
 param (
     # Per-machine values. ProductKey is used here; Customize-Windows.ps1 reads the Office block. Optional.
-    [string]$MachineFile = (Join-Path $PSScriptRoot "machine.psd1")
+    # machine.psd1 beside this script when left out.
+    [string]$MachineFile
 )
+
+# Not a parameter default: Windows PowerShell leaves $PSScriptRoot empty there when a script is started with -File.
+If (-Not($MachineFile)) { $MachineFile = Join-Path $PSScriptRoot "machine.psd1" }
 
 $LogFile = Join-Path $env:TEMP "customize-windows-FirstLogon.log"
 Start-Transcript -Path $LogFile -Append | Out-Null

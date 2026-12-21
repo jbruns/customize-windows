@@ -1,6 +1,11 @@
 # Only the staging part of New-InstallMedia.ps1 runs away from Windows; formatting the stick and
 # copying the Windows image need a Windows machine and are covered by the test installs.
 
+[Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', '', Justification = 'Stand-ins for the storage cmdlets take their parameters and change nothing.')]
+[Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSShouldProcess', '', Justification = 'Stand-ins for the storage cmdlets take their parameters and change nothing.')]
+[Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Stand-ins for the storage cmdlets take their parameters and change nothing.')]
+param()
+
 BeforeAll {
     $script:Root = Split-Path $PSScriptRoot -Parent
     $script:Script = Join-Path $script:Root 'New-InstallMedia.ps1'
@@ -139,5 +144,82 @@ Describe 'New-InstallMedia.ps1 safety' {
     It 'refuses to build a stick anywhere but Windows' -Skip:($env:OS -eq 'Windows_NT') {
         $arguments = @{ IsoPath = (Join-Path $TestDrive 'windows.iso'); DiskNumber = 99; MachineFile = $script:Machine; LGPOExe = $script:Lgpo }
         { & $script:Script @arguments } | Should -Throw '*Windows*'
+    }
+}
+
+Describe 'New-InstallMedia.ps1 finding LGPO.exe' {
+    BeforeAll {
+        # A clone in a folder called customize-windows, as git names it.
+        $script:Clone = Join-Path $TestDrive 'clone/customize-windows'
+        New-Item -ItemType Directory -Path $script:Clone -Force | Out-Null
+        foreach ($item in Get-ChildItem -LiteralPath $script:Root -File | Where-Object { $_.Extension -in '.ps1', '.psm1' -or $_.Name -eq 'Loadout.psd1' }) {
+            Copy-Item -LiteralPath $item.FullName -Destination $script:Clone
+        }
+        foreach ($folder in 'Overlay', 'AnswerFile') {
+            Copy-Item -LiteralPath (Join-Path $script:Root $folder) -Destination $script:Clone -Recurse
+        }
+        # What an earlier staging folder inside the clone leaves, and what the download unpacks to.
+        foreach ($place in @{ Folder = 'answer/customize-windows'; Text = 'staged' }, @{ Folder = 'LGPO_30'; Text = 'downloaded' }) {
+            $folder = Join-Path $script:Clone $place.Folder
+            New-Item -ItemType Directory -Path $folder -Force | Out-Null
+            Set-Content -LiteralPath (Join-Path $folder 'LGPO.exe') -Value $place.Text
+        }
+    }
+
+    It 'uses the downloaded copy, not a staged one, in a clone called customize-windows' {
+        Mock Invoke-WebRequest { throw 'It tried to download LGPO.' }
+        $stage = Join-Path $TestDrive 'lgpo-stage'
+        & (Join-Path $script:Clone 'New-InstallMedia.ps1') -StagingFolder $stage -MachineFile $script:Machine
+        Get-Content -LiteralPath (Join-Path $stage 'customize-windows/LGPO.exe') | Should -Be 'downloaded'
+    }
+}
+
+Describe 'Clear-DiskToMbr' {
+    BeforeAll {
+        # Only this function is loaded from the script, and every storage cmdlet it uses is replaced by a
+        # stand-in that works on $script:Fake, so no real disk is touched.
+        $ast = [System.Management.Automation.Language.Parser]::ParseFile($script:Script, [ref]$null, [ref]$null)
+        $function = $ast.Find({ param($node) $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq 'Clear-DiskToMbr' }, $true)
+        . ([scriptblock]::Create($function.Extent.Text))
+
+        function Get-Disk { [CmdletBinding()] param($Number) [pscustomobject]@{ Number = $Number; PartitionStyle = $script:Fake.Style } }
+        function Clear-Disk {
+            [CmdletBinding(SupportsShouldProcess = $true)] param($Number, [switch]$RemoveData, [switch]$RemoveOEM)
+            $script:Fake.Calls += 'Clear'
+            if ($script:Fake.ClearFails) { Write-Error 'The disk is write protected.' } else { $script:Fake.Style = $script:Fake.AfterClear }
+        }
+        function Initialize-Disk {
+            [CmdletBinding()] param($Number, $PartitionStyle)
+            $script:Fake.Calls += 'Initialize'
+            if ($script:Fake.Style -ne 'RAW') { Write-Error 'The disk has already been initialized.' } else { $script:Fake.Style = $PartitionStyle }
+        }
+        function Set-Disk {
+            [CmdletBinding()] param($Number, $PartitionStyle)
+            $script:Fake.Calls += 'Convert'
+            if (-not $script:Fake.Stuck) { $script:Fake.Style = $PartitionStyle }
+        }
+    }
+
+    It 'makes a <Before> disk that clears to <AfterClear> into MBR' -ForEach @(
+        @{ Before = 'RAW'; AfterClear = 'RAW'; Calls = @('Initialize') }
+        @{ Before = 'GPT'; AfterClear = 'RAW'; Calls = @('Clear', 'Initialize') }
+        @{ Before = 'GPT'; AfterClear = 'GPT'; Calls = @('Clear', 'Convert') }
+        @{ Before = 'MBR'; AfterClear = 'MBR'; Calls = @('Clear') }
+    ) {
+        $script:Fake = @{ Style = $Before; AfterClear = $AfterClear; ClearFails = $false; Stuck = $false; Calls = @() }
+        Clear-DiskToMbr -DiskNumber 7
+        $script:Fake.Style | Should -Be 'MBR'
+        $script:Fake.Calls | Should -Be $Calls
+    }
+
+    It 'stops at the first storage error' {
+        $script:Fake = @{ Style = 'GPT'; AfterClear = 'GPT'; ClearFails = $true; Stuck = $false; Calls = @() }
+        { Clear-DiskToMbr -DiskNumber 7 } | Should -Throw '*write protected*'
+        $script:Fake.Calls | Should -Be @('Clear')
+    }
+
+    It 'stops when the disk does not become MBR' {
+        $script:Fake = @{ Style = 'GPT'; AfterClear = 'GPT'; ClearFails = $false; Stuck = $true; Calls = @() }
+        { Clear-DiskToMbr -DiskNumber 7 } | Should -Throw '*GPT instead of MBR*'
     }
 }

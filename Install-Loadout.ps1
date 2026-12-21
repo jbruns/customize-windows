@@ -31,10 +31,12 @@
 #>
 [CmdletBinding(SupportsShouldProcess = $true)]
 param (
-    [string]$LoadoutPath = (Join-Path $PSScriptRoot "Loadout.psd1"),
+    # The Loadout. Loadout.psd1 beside this script when left out.
+    [string]$LoadoutPath,
 
     # Per-machine values; only LoadoutGroups and LoadoutSkip are used here. Optional: without it, every group installs.
-    [string]$MachineFile = (Join-Path $PSScriptRoot "machine.psd1"),
+    # machine.psd1 beside this script when left out.
+    [string]$MachineFile,
 
     # Also upgrade Loadout packages that are already present, except those that update themselves.
     [switch]$Upgrade,
@@ -55,6 +57,9 @@ param (
 )
 
 $ErrorActionPreference = "Stop"
+# Not parameter defaults: Windows PowerShell leaves $PSScriptRoot empty there when a script is started with -File.
+If (-Not($LoadoutPath)) { $LoadoutPath = Join-Path $PSScriptRoot "Loadout.psd1" }
+If (-Not($MachineFile)) { $MachineFile = Join-Path $PSScriptRoot "machine.psd1" }
 Import-Module (Join-Path $PSScriptRoot "LoadoutTools.psm1") -Force
 
 $WinGetModule = "Microsoft.WinGet.Client"
