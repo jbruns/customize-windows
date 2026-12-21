@@ -96,12 +96,36 @@ function Add-AnswerFileAndProject {
     }
 }
 
+# The storage cmdlets below are given -ErrorAction Stop one by one: they come from a module, and do not see
+# this script's $ErrorActionPreference.
+
+# Windows only: erases a disk and leaves it with an empty MBR partition table.
+function Clear-DiskToMbr {
+    param([int]$DiskNumber)
+
+    If ((Get-Disk -Number $DiskNumber -ErrorAction Stop).PartitionStyle -ne "RAW") {
+        Clear-Disk -Number $DiskNumber -RemoveData -RemoveOEM -Confirm:$false -ErrorAction Stop
+    }
+    # A cleared disk is not always a blank one: a removable stick can keep its partition table, now empty.
+    $Style = (Get-Disk -Number $DiskNumber -ErrorAction Stop).PartitionStyle
+    If ($Style -eq "RAW") {
+        Initialize-Disk -Number $DiskNumber -PartitionStyle MBR -ErrorAction Stop
+    }
+    ElseIf ($Style -ne "MBR") {
+        Set-Disk -Number $DiskNumber -PartitionStyle MBR -ErrorAction Stop
+    }
+    $Style = (Get-Disk -Number $DiskNumber -ErrorAction Stop).PartitionStyle
+    If ($Style -ne "MBR") {
+        throw "Disk $DiskNumber is erased, but Windows left it as $Style instead of MBR, so it cannot be made into install media."
+    }
+}
+
 # Windows only: erases a USB disk and copies the ISO onto it.
 function Initialize-UsbInstallMedia {
     param([string]$IsoPath, [int]$DiskNumber)
 
     # Only USB disks are ever offered or accepted, and never one that Windows is running from.
-    $UsbDisks = @(Get-Disk | Where-Object { ($_.BusType -eq "USB") -and -Not($_.IsBoot) -and -Not($_.IsSystem) })
+    $UsbDisks = @(Get-Disk -ErrorAction Stop | Where-Object { ($_.BusType -eq "USB") -and -Not($_.IsBoot) -and -Not($_.IsSystem) })
     If (-Not($UsbDisks)) {
         throw "No USB disk found."
     }
@@ -120,8 +144,8 @@ function Initialize-UsbInstallMedia {
     }
 
     # Mount and check the ISO before erasing anything.
-    $WasMounted = (Get-DiskImage -ImagePath $IsoPath).Attached
-    $Image = Mount-DiskImage -ImagePath $IsoPath -PassThru
+    $WasMounted = (Get-DiskImage -ImagePath $IsoPath -ErrorAction Stop).Attached
+    $Image = Mount-DiskImage -ImagePath $IsoPath -PassThru -ErrorAction Stop
     Try {
         $IsoLetter = ($Image | Get-Volume).DriveLetter
         If (-Not($IsoLetter)) {
@@ -158,10 +182,7 @@ function Initialize-UsbInstallMedia {
         }
 
         Write-Host "Erasing and formatting disk $($Disk.Number)."
-        If ($Disk.PartitionStyle -ne "RAW") {
-            Clear-Disk -Number $Disk.Number -RemoveData -RemoveOEM -Confirm:$false
-        }
-        Initialize-Disk -Number $Disk.Number -PartitionStyle MBR
+        Clear-DiskToMbr -DiskNumber $Disk.Number
         $PartitionArguments = @{ DiskNumber = $Disk.Number; IsActive = $true; AssignDriveLetter = $true }
         If ($Disk.Size -gt $Fat32MaxVolumeSize) {
             $PartitionArguments.Size = $Fat32MaxVolumeSize
@@ -169,9 +190,9 @@ function Initialize-UsbInstallMedia {
         Else {
             $PartitionArguments.UseMaximumSize = $true
         }
-        $Partition = New-Partition @PartitionArguments
-        Format-Volume -Partition $Partition -FileSystem FAT32 -NewFileSystemLabel "WININSTALL" | Out-Null
-        $MediaLetter = (Get-Partition -DiskNumber $Disk.Number -PartitionNumber $Partition.PartitionNumber).DriveLetter
+        $Partition = New-Partition @PartitionArguments -ErrorAction Stop
+        Format-Volume -Partition $Partition -FileSystem FAT32 -NewFileSystemLabel "WININSTALL" -ErrorAction Stop | Out-Null
+        $MediaLetter = (Get-Partition -DiskNumber $Disk.Number -PartitionNumber $Partition.PartitionNumber -ErrorAction Stop).DriveLetter
         If (-Not($MediaLetter) -or ($MediaLetter -eq [char]0)) {
             throw "Windows did not give the new partition a drive letter. The stick is erased and formatted but empty; assign a letter in Disk Management and run this again."
         }
