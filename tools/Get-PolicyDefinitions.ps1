@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-    Downloads Microsoft's policy definitions (ADMX and en-US ADML) into one folder, for tools/Test-Overlay.ps1.
+    Downloads Microsoft's and Mozilla's policy definitions (ADMX and en-US ADML) into one folder, for tools/Test-Overlay.ps1.
 
 .DESCRIPTION
     The sources are listed in tools/PolicyDefinitions.psd1. An .msi source needs Windows (msiexec unpacks
@@ -57,6 +57,11 @@ Try {
                 foreach ($Zip in @(Get-ChildItem -LiteralPath $Unpacked -Filter "*.zip" -File)) {
                     Expand-Archive -LiteralPath $Zip.FullName -DestinationPath (Join-Path $Unpacked $Zip.BaseName) -Force
                 }
+            }
+            "Zip" {
+                $Download = Join-Path $Folder "download.zip"
+                Invoke-WebRequest -Uri $Item.Url -OutFile $Download -UseBasicParsing
+                Expand-Archive -LiteralPath $Download -DestinationPath $Unpacked -Force
             }
             "SelfExtractor" {
                 If (-Not($OnWindows)) { throw "Unpacking $($Item.Name) needs Windows: it unpacks itself." }

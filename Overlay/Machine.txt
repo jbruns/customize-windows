@@ -736,6 +736,241 @@ Software\Policies\Microsoft\EdgeUpdate
 CreateDesktopShortcutDefault
 DWORD:0
 
+; --- Mozilla Firefox ---
+; Firefox comes with the Loadout; without it these do nothing. They apply to every Firefox profile.
+; Only Firefox's own interruptions are touched. Cookies, tracking protection, Safe Browsing, updates, sync,
+; DRM and everything web pages can use stay as Mozilla ships them, so that sites keep working: docs/adr/0006.
+
+; Firefox: first run, default-browser prompts and recommendations
+
+; Skip Terms of Use: Enabled
+; (Mozilla takes this as accepting the Firefox Terms of Use, https://www.mozilla.org/about/legal/terms/firefox/;
+; remove this entry to be asked instead)
+Computer
+Software\Policies\Mozilla\Firefox
+SkipTermsOfUse
+DWORD:1
+
+; Override the first run page: empty, so no page opens
+Computer
+Software\Policies\Mozilla\Firefox
+OverrideFirstRunPage
+SZ:
+
+; Override the upgrade page: empty, so no page opens after an update
+Computer
+Software\Policies\Mozilla\Firefox
+OverridePostUpdatePage
+SZ:
+
+; Don't Check Default Browser: Enabled
+Computer
+Software\Policies\Mozilla\Firefox
+DontCheckDefaultBrowser
+DWORD:1
+
+; Disable the default browser agent: Enabled
+Computer
+Software\Policies\Mozilla\Firefox
+DisableDefaultBrowserAgent
+DWORD:1
+
+; Disable launch on login: Enabled
+Computer
+Software\Policies\Mozilla\Firefox
+DisableLaunchOnLogin
+DWORD:1
+
+; No Default Bookmarks: Enabled (only a profile not made yet)
+Computer
+Software\Policies\Mozilla\Firefox
+NoDefaultBookmarks
+DWORD:1
+
+; Disable Profile Refresh: Enabled (no offer to reset a profile that has not been used for a while)
+Computer
+Software\Policies\Mozilla\Firefox
+DisableProfileRefresh
+DWORD:1
+
+; User messaging, Skip Onboarding: Enabled
+Computer
+Software\Policies\Mozilla\Firefox\UserMessaging
+SkipOnboarding
+DWORD:1
+
+; User messaging, Extension Recommendations: Disabled
+Computer
+Software\Policies\Mozilla\Firefox\UserMessaging
+ExtensionRecommendations
+DWORD:0
+
+; User messaging, Feature Recommendations: Disabled
+Computer
+Software\Policies\Mozilla\Firefox\UserMessaging
+FeatureRecommendations
+DWORD:0
+
+; User messaging, Urlbar Interventions: Disabled
+Computer
+Software\Policies\Mozilla\Firefox\UserMessaging
+UrlbarInterventions
+DWORD:0
+
+; User messaging, More from Mozilla: Disabled
+Computer
+Software\Policies\Mozilla\Firefox\UserMessaging
+MoreFromMozilla
+DWORD:0
+
+; User messaging, Firefox Labs: Disabled
+Computer
+Software\Policies\Mozilla\Firefox\UserMessaging
+FirefoxLabs
+DWORD:0
+
+; User messaging, Do not allow user messaging preferences to be changed: Enabled
+Computer
+Software\Policies\Mozilla\Firefox\UserMessaging
+Locked
+DWORD:1
+
+; IP Protection (VPN) Availability: Disabled
+Computer
+Software\Policies\Mozilla\Firefox
+IPProtectionAvailable
+DWORD:0
+
+; Offer to save logins: Disabled (the Loadout has a password manager)
+Computer
+Software\Policies\Mozilla\Firefox
+OfferToSaveLogins
+DWORD:0
+
+; Firefox: home and new tab page. Search and the owner's own shortcuts stay; the rest can be turned back on.
+
+; Firefox Home, Search: On
+Computer
+Software\Policies\Mozilla\Firefox\FirefoxHome
+Search
+DWORD:1
+
+; Firefox Home, Top Sites: On
+Computer
+Software\Policies\Mozilla\Firefox\FirefoxHome
+TopSites
+DWORD:1
+
+; Firefox Home, Sponsored Top Sites: Off
+Computer
+Software\Policies\Mozilla\Firefox\FirefoxHome
+SponsoredTopSites
+DWORD:0
+
+; Firefox Home, Recent activity: Off
+Computer
+Software\Policies\Mozilla\Firefox\FirefoxHome
+Highlights
+DWORD:0
+
+; Firefox Home, Stories: Disabled
+Computer
+Software\Policies\Mozilla\Firefox\FirefoxHome
+Stories
+DWORD:0
+
+; Firefox Home, Sponsored Stories: Disabled
+Computer
+Software\Policies\Mozilla\Firefox\FirefoxHome
+SponsoredStories
+DWORD:0
+
+; Firefox Home, Weather: Disabled
+Computer
+Software\Policies\Mozilla\Firefox\FirefoxHome
+Weather
+DWORD:0
+
+; Firefox Home, Widgets: Disabled
+Computer
+Software\Policies\Mozilla\Firefox\FirefoxHome\Widgets
+Enabled
+DWORD:0
+
+; Firefox: Firefox Suggest in the address bar. The search engine's own suggestions are left alone.
+
+; Firefox Suggest, Suggestions from the web: Disabled
+Computer
+Software\Policies\Mozilla\Firefox\FirefoxSuggest
+WebSuggestions
+DWORD:0
+
+; Firefox Suggest, Suggestions from sponsors: Disabled
+Computer
+Software\Policies\Mozilla\Firefox\FirefoxSuggest
+SponsoredSuggestions
+DWORD:0
+
+; Firefox Suggest, Enable online suggestions: Disabled
+Computer
+Software\Policies\Mozilla\Firefox\FirefoxSuggest
+OnlineEnabled
+DWORD:0
+
+; Firefox: AI features. Off until the owner turns one on in Settings. Page translation stays available.
+
+; AI controls, Default: Blocked, not locked
+Computer
+Software\Policies\Mozilla\Firefox\AIControls\Default
+Value
+SZ:blocked
+
+; AI controls, Default, Locked: Disabled
+Computer
+Software\Policies\Mozilla\Firefox\AIControls\Default
+Locked
+DWORD:0
+
+; AI controls, Translations: Available
+Computer
+Software\Policies\Mozilla\Firefox\AIControls\Translations
+Value
+SZ:available
+
+; AI controls, Translations, Locked: Disabled
+Computer
+Software\Policies\Mozilla\Firefox\AIControls\Translations
+Locked
+DWORD:0
+
+; Firefox: diagnostic data and changes between updates
+
+; Disable Telemetry: Enabled
+Computer
+Software\Policies\Mozilla\Firefox
+DisableTelemetry
+DWORD:1
+
+; Disable Firefox Studies: Enabled
+Computer
+Software\Policies\Mozilla\Firefox
+DisableFirefoxStudies
+DWORD:1
+
+; Disable Remote Improvements: Enabled (features change only with an update)
+Computer
+Software\Policies\Mozilla\Firefox
+DisableRemoteImprovements
+DWORD:1
+
+; Firefox: content blocking
+
+; Extension Management: installs uBlock Origin from Mozilla's add-on site. The owner can turn it off, for all sites or one.
+Computer
+Software\Policies\Mozilla\Firefox
+ExtensionSettings
+SZ:{"uBlock0@raymondhill.net":{"installation_mode":"normal_installed","install_url":"https://addons.mozilla.org/firefox/downloads/latest/ublock-origin/latest.xpi"}}
+
 ; --- App removal ---
 ; "Remove Default Microsoft Store packages from the system" (Windows 11 Enterprise 24H2 and later).
 ; Apps are removed at the next sign-in after this policy is applied, and cannot be reinstalled while it is.

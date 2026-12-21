@@ -73,6 +73,32 @@ Describe 'Read-DownloadCenterPage' {
     }
 }
 
+Describe 'Select-FirefoxTemplateRelease' {
+    BeforeAll {
+        function Get-TemplateRelease {
+            param([string]$Tag, [string]$Url = "https://github.com/mozilla/policy-templates/releases/download/$Tag/policy_templates_$Tag.zip")
+            [pscustomobject]@{ tag_name = $Tag; assets = @([pscustomobject]@{ browser_download_url = $Url }) }
+        }
+    }
+
+    It 'returns a newer release, comparing versions as numbers' {
+        $release = Select-FirefoxTemplateRelease -Release (Get-TemplateRelease 'v8.10') -PinnedTag 'v8.5'
+        $release.Name | Should -Be 'Mozilla Firefox v8.10'
+        $release.Tag | Should -Be 'v8.10'
+        $release.Type | Should -Be 'Zip'
+        $release.Url | Should -Be 'https://github.com/mozilla/policy-templates/releases/download/v8.10/policy_templates_v8.10.zip'
+    }
+
+    It 'finds nothing when the latest release is <_>' -ForEach 'v8.5', 'v8.4' {
+        Select-FirefoxTemplateRelease -Release (Get-TemplateRelease $_) -PinnedTag 'v8.5' | Should -BeNullOrEmpty
+    }
+
+    It 'does not accept an odd version or an address outside the project' {
+        { Select-FirefoxTemplateRelease -Release (Get-TemplateRelease 'v9 @someone' 'https://github.com/mozilla/policy-templates/releases/download/v9.0/t.zip') -PinnedTag 'v8.5' } | Should -Throw '*does not name*'
+        { Select-FirefoxTemplateRelease -Release (Get-TemplateRelease 'v9.0' 'https://example.invalid/t.zip') -PinnedTag 'v8.5' } | Should -Throw '*does not name*'
+    }
+}
+
 Describe 'Read-OfficeTemplatePage' {
     BeforeAll {
         $script:Page = '<title>Download Administrative Template files (ADMX/ADML) for Microsoft Office from Official Microsoft Download Center</title> "url":"https://download.microsoft.com/download/abc-123/admintemplates_x64_5600_1000_en-us.exe" "url":"https://download.microsoft.com/download/abc-123/admintemplates_x86_5600_1000_en-us.exe"'

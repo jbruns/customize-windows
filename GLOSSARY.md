@@ -5,7 +5,7 @@ How to get a Windows client machine that stays out of its owner's way, using onl
 ## Language
 
 **Annoyance**:
-Anything Windows or Office does unprompted that interrupts the owner or serves Microsoft rather than the owner: ads, suggestions, consumer content, Unsolicited AI, preinstalled apps, optional telemetry, setup friction, browser nags, pushes towards cloud storage, restarts the owner did not choose, and services or features the owner never uses.
+Anything Windows, Office or Firefox does unprompted that interrupts the owner or serves its maker rather than the owner: ads, suggestions, consumer content, Unsolicited AI, preinstalled apps, optional telemetry, setup friction, browser nags, pushes towards cloud storage, restarts the owner did not choose, and services or features the owner never uses.
 _Avoid_: Bloat, crapware
 
 **Unsolicited AI**:
@@ -29,11 +29,11 @@ The drivers an owner supplies for one machine because Windows does not provide t
 _Avoid_: Driver pack, driver injection
 
 **Office**:
-Microsoft's desktop Office apps, in the volume-licensed long-term servicing edition. The one product besides Windows that the project makes Quiet; a machine has it only if its owner asks for it. Not part of the Loadout.
+Microsoft's desktop Office apps, in the volume-licensed long-term servicing edition. The project makes it Quiet; a machine has it only if its owner asks for it. Not part of the Loadout.
 _Avoid_: Microsoft 365, M365, O365
 
 **Loadout**:
-The declared set of software a machine should have. It is the owner's choice: Stable and Supported mechanism govern what the project does to Windows, not what the Loadout contains.
+The declared set of software a machine should have. It is the owner's choice: Stable and Supported mechanism govern what the project does to Windows, not what the Loadout contains. Firefox is the one Loadout package the project also makes Quiet.
 _Avoid_: SWL, software list, manifest
 
 **Shell patcher**:
@@ -45,7 +45,7 @@ A machine that still installs security updates automatically, keeps the protecti
 _Avoid_: Optimised, lean
 
 **Supported mechanism**:
-A configuration route that Microsoft documents for the purpose: policy, answer files, and app, feature and service management. Component removal, image modification and undocumented settings are not Supported mechanisms.
+A configuration route that Microsoft, or Mozilla for Firefox, documents for the purpose: policy, answer files, and app, feature and service management. Component removal, image modification and undocumented settings are not Supported mechanisms.
 _Avoid_: Hack, tweak, registry fix
 
 **Baseline**:
