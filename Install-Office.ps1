@@ -33,14 +33,16 @@
 #>
 [CmdletBinding(SupportsShouldProcess = $true)]
 param (
-    # Per-machine values; only the Office block is used here.
-    [string]$MachineFile = (Join-Path $PSScriptRoot "machine.psd1"),
+    # Per-machine values; only the Office block is used here. machine.psd1 beside this script when left out.
+    [string]$MachineFile,
 
     # Fetch the Office Deployment Tool from Microsoft directly, checking its signature, instead of through winget.
     [switch]$DirectDownload
 )
 
 $ErrorActionPreference = "Stop"
+# Not a parameter default: Windows PowerShell leaves $PSScriptRoot empty there when a script is started with -File.
+If (-Not($MachineFile)) { $MachineFile = Join-Path $PSScriptRoot "machine.psd1" }
 Import-Module (Join-Path $PSScriptRoot "OfficeTools.psm1") -Force
 Import-Module (Join-Path $PSScriptRoot "LoadoutTools.psm1") -Force
 

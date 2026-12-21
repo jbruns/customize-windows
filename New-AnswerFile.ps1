@@ -28,10 +28,13 @@ param (
 
     [string]$OutFile = (Join-Path $PWD "autounattend.xml"),
 
-    [string]$TemplatePath = (Join-Path $PSScriptRoot "AnswerFile/autounattend.template.xml")
+    # The committed template when left out.
+    [string]$TemplatePath
 )
 
 $ErrorActionPreference = "Stop"
+# Not a parameter default: Windows PowerShell leaves $PSScriptRoot empty there when a script is started with -File.
+If (-Not($TemplatePath)) { $TemplatePath = Join-Path $PSScriptRoot "AnswerFile/autounattend.template.xml" }
 
 $Machine = @{}
 If ($MachineFile) {

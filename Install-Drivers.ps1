@@ -26,11 +26,13 @@
 #>
 [CmdletBinding(SupportsShouldProcess = $true)]
 param (
-    # The Driver set. New-InstallMedia.ps1 puts it beside this script.
-    [string]$DriverPath = (Join-Path $PSScriptRoot "Drivers")
+    # The Driver set. The Drivers folder beside this script, where New-InstallMedia.ps1 puts it, when left out.
+    [string]$DriverPath
 )
 
 $ErrorActionPreference = "Stop"
+# Not a parameter default: Windows PowerShell leaves $PSScriptRoot empty there when a script is started with -File.
+If (-Not($DriverPath)) { $DriverPath = Join-Path $PSScriptRoot "Drivers" }
 Import-Module (Join-Path $PSScriptRoot "DriverTools.psm1") -Force
 
 $LogFile = Join-Path ([System.IO.Path]::GetTempPath()) "customize-windows-Drivers.log"
