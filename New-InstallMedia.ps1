@@ -13,6 +13,10 @@
                                          the machine file and, when the machine file names one,
                                          the Driver set (in Drivers\) with its installer
 
+    With -Media, it puts those additions on install media this script built earlier, replacing the
+    ones there: the stick is not erased and Windows is not copied again. Use it to move a stick to
+    another machine, or to bring its scripts and Overlay up to date. It needs no elevation.
+
     With -StagingFolder, it writes only those additions into a folder. That folder, made into an ISO
     and attached to a virtual machine as a second DVD drive beside the unmodified Windows ISO, gives
     the same install there:
@@ -22,6 +26,9 @@
 
 .EXAMPLE
     .\New-InstallMedia.ps1 -IsoPath C:\iso\windows.iso -MachineFile .\machine.psd1
+
+.EXAMPLE
+    .\New-InstallMedia.ps1 -Media E:\ -MachineFile .\machine.laptop.psd1
 
 .EXAMPLE
     ./New-InstallMedia.ps1 -StagingFolder ./answer -MachineFile ./machine.psd1
@@ -39,6 +46,11 @@ param (
     # Write only the answer file and this project into this folder, for a virtual machine.
     [Parameter(Mandatory = $true, ParameterSetName = "Staging")]
     [string]$StagingFolder,
+
+    # Install media built earlier (its drive or folder root): replace its answer file and customize-windows
+    # folder for this machine, leaving Windows on it as it is.
+    [Parameter(Mandatory = $true, ParameterSetName = "Media")]
+    [string]$Media,
 
     # Per-machine values (see machine.example.psd1). Anything missing is asked for.
     [string]$MachineFile,
@@ -82,8 +94,14 @@ function Add-AnswerFileAndProject {
     }
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot "Overlay") -Destination $PayloadOverlay -Recurse
     Copy-Item -LiteralPath $LGPOExe -Destination (Join-Path $Payload "LGPO.exe") -Force
+    # A machine file from an earlier run does not stay behind for a machine given without one: its product
+    # key, Loadout choices and Office block belong to another machine.
+    $PayloadMachineFile = Join-Path $Payload "machine.psd1"
     If ($MachineFile) {
-        Copy-Item -LiteralPath $MachineFile -Destination (Join-Path $Payload "machine.psd1") -Force
+        Copy-Item -LiteralPath $MachineFile -Destination $PayloadMachineFile -Force
+    }
+    ElseIf (Test-Path -LiteralPath $PayloadMachineFile) {
+        Remove-Item -LiteralPath $PayloadMachineFile -Force
     }
     # The Driver set is replaced whole, like the Overlay, and one from an earlier run does not stay behind.
     $PayloadDrivers = Join-Path $Payload "Drivers"
@@ -246,6 +264,25 @@ If ($PSCmdlet.ParameterSetName -eq "Usb") {
     $IsoPath = (Resolve-Path -LiteralPath $IsoPath).Path
 }
 
+If ($PSCmdlet.ParameterSetName -eq "Media") {
+    If (-Not(Test-Path -LiteralPath $Media -PathType Container)) {
+        throw "Cannot find the install media at $Media."
+    }
+    $Media = (Resolve-Path -LiteralPath $Media).ProviderPath
+    # Only media that already holds Windows is updated, so a mistyped drive letter changes nothing.
+    $MediaSources = Join-Path $Media "sources"
+    If (-Not(Test-Path -LiteralPath $MediaSources -PathType Container) -or
+        -Not(Get-ChildItem -LiteralPath $MediaSources -File | Where-Object { $_.Name -in "install.wim", "install.esd", "install.swm" })) {
+        throw "$Media has no sources\install.wim, install.esd or install.swm, so it is not Windows install media. Build it with -IsoPath. Nothing was changed."
+    }
+}
+
+# Where the answer file and customize-windows folder go when the media is not built from scratch.
+$Target = $null
+$TargetName = $null
+If ($PSCmdlet.ParameterSetName -eq "Staging") { $Target = $StagingFolder; $TargetName = "staging folder" }
+If ($PSCmdlet.ParameterSetName -eq "Media") { $Target = $Media; $TargetName = "install media" }
+
 If ($MachineFile -and -Not(Test-Path -LiteralPath $MachineFile)) {
     throw "Cannot find the machine file at $MachineFile."
 }
@@ -260,15 +297,31 @@ If ($MachineFile) {
     If ($DriverFolder) {
         $DriverSet = Test-DriverSet -Path $DriverFolder
         # The copy on the media is replaced whole, so the media's own copy cannot be the source.
-        If ($StagingFolder) {
-            $StagedDrivers = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath((Join-Path (Join-Path $StagingFolder "customize-windows") "Drivers"))
+        If ($Target) {
+            $StagedDrivers = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath((Join-Path (Join-Path $Target "customize-windows") "Drivers"))
             If (($DriverSet.Path + [System.IO.Path]::DirectorySeparatorChar).StartsWith($StagedDrivers + [System.IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase)) {
-                throw "The Driver set at $($DriverSet.Path) is the copy inside the staging folder, which this run replaces. Name the folder it was copied from. Nothing was changed."
+                throw "The Driver set at $($DriverSet.Path) is the copy inside the $TargetName, which this run replaces. Name the folder it was copied from. Nothing was changed."
             }
         }
         foreach ($Folder in $DriverSet.InstallerOnly) {
             Write-Warning "Driver set: '$Folder' holds an installer and no driver package (.inf), so it will do nothing on the new machine. Extract the driver from the installer, or run the installer yourself afterwards."
         }
+    }
+}
+
+# Updated media must have room for the new Driver set once the old one is gone.
+If ($Media -and $DriverSet) {
+    $OldDrivers = Join-Path (Join-Path $Media "customize-windows") "Drivers"
+    $OldDriversSize = 0
+    If (Test-Path -LiteralPath $OldDrivers) {
+        $OldDriversSize = [long](Get-ChildItem -LiteralPath $OldDrivers -Recurse -File | Measure-Object -Property Length -Sum).Sum
+    }
+    # The volume the media is on: the drive whose root is the longest match for its path.
+    $Volume = [System.IO.DriveInfo]::GetDrives() | Where-Object {
+        $_.IsReady -and ($Media + [System.IO.Path]::DirectorySeparatorChar).StartsWith($_.RootDirectory.FullName, [StringComparison]::OrdinalIgnoreCase)
+    } | Sort-Object { $_.RootDirectory.FullName.Length } -Descending | Select-Object -First 1
+    If ($Volume -and (($DriverSet.Size - $OldDriversSize + 50MB) -gt $Volume.AvailableFreeSpace)) {
+        throw "The Driver set holds $([math]::Round($DriverSet.Size / 1GB, 2)) GB and $Media has $([math]::Round(($Volume.AvailableFreeSpace + $OldDriversSize) / 1GB, 2)) GB free for it, so it will not fit. Nothing was changed."
     }
 }
 
@@ -301,6 +354,10 @@ Try {
     If ($PSCmdlet.ParameterSetName -eq "Staging") {
         Add-AnswerFileAndProject -MediaRoot $StagingFolder
         Write-Host "Wrote the answer file and customize-windows folder to $StagingFolder."
+    }
+    ElseIf ($PSCmdlet.ParameterSetName -eq "Media") {
+        Add-AnswerFileAndProject -MediaRoot $Media
+        Write-Host "Replaced the answer file and customize-windows folder on $Media. Windows on it was left as it was."
     }
     Else {
         Initialize-UsbInstallMedia -IsoPath $IsoPath -DiskNumber $DiskNumber

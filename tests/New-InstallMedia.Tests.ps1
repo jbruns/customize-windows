@@ -127,6 +127,82 @@ Describe 'New-InstallMedia.ps1 with a Driver set' {
     }
 }
 
+Describe 'New-InstallMedia.ps1 -Media' {
+    BeforeAll {
+        # Media built earlier for one machine, with Windows (a stand-in) and that machine's Driver set on it.
+        function New-OldMedia {
+            param([string]$Name)
+            $media = Join-Path $TestDrive $Name
+            New-Item -ItemType Directory -Path (Join-Path $media 'sources') -Force | Out-Null
+            Set-Content -LiteralPath (Join-Path $media 'sources/install.swm') -Value 'windows'
+            $drivers = Join-Path $TestDrive "$Name-old-drivers/old"
+            New-Item -ItemType Directory -Path $drivers -Force | Out-Null
+            Set-Content -LiteralPath (Join-Path $drivers 'old.inf') -Value 'old'
+            $old = Join-Path $TestDrive "$Name-old.psd1"
+            Set-Content -LiteralPath $old -Value "@{ ComputerName = 'OLD-PC'; AccountName = 'olduser'; TimeZone = 'UTC'; Drivers = '$(Split-Path $drivers -Parent)' }"
+            & $script:Script -StagingFolder $media -MachineFile $old -LGPOExe $script:Lgpo
+            $media
+        }
+        $script:NewDrivers = Join-Path $TestDrive 'new-drivers'
+        New-Item -ItemType Directory -Path (Join-Path $script:NewDrivers 'net') -Force | Out-Null
+        Set-Content -LiteralPath (Join-Path $script:NewDrivers 'net/new.inf') -Value 'new'
+        $script:NewMachine = Join-Path $TestDrive 'machine.new.psd1'
+        Set-Content -LiteralPath $script:NewMachine -Value "@{ ComputerName = 'NEW-PC'; AccountName = 'newuser'; TimeZone = 'UTC'; Drivers = '$script:NewDrivers' }"
+
+        $script:Media = New-OldMedia 'media'
+        & $script:Script -Media $script:Media -MachineFile $script:NewMachine -LGPOExe $script:Lgpo
+    }
+
+    It 'writes the answer file for the new machine' {
+        $xml = [System.IO.File]::ReadAllText((Join-Path $script:Media 'autounattend.xml'))
+        $xml | Should -Match '<ComputerName>NEW-PC</ComputerName>'
+        $xml | Should -Not -Match 'OLD-PC'
+    }
+
+    It 'replaces the machine file' {
+        (Get-Content -LiteralPath (Join-Path $script:Media 'customize-windows/machine.psd1') -Raw) | Should -Match 'NEW-PC'
+    }
+
+    It 'replaces the Driver set whole' {
+        Join-Path $script:Media 'customize-windows/Drivers/net/new.inf' | Should -Exist
+        Join-Path $script:Media 'customize-windows/Drivers/old' | Should -Not -Exist
+    }
+
+    It 'leaves Windows on the media alone' {
+        Get-Content -LiteralPath (Join-Path $script:Media 'sources/install.swm') | Should -Be 'windows'
+    }
+
+    It 'takes the old machine file off when given none' {
+        $media = New-OldMedia 'no-machine'
+        Mock Read-Host { 'PROMPT-PC' } -ParameterFilter { $Prompt -eq 'ComputerName' }
+        Mock Read-Host { 'prompted' } -ParameterFilter { $Prompt -eq 'AccountName' }
+        Mock Read-Host { 'UTC' } -ParameterFilter { $Prompt -eq 'TimeZone' }
+        & $script:Script -Media $media -LGPOExe $script:Lgpo
+        Join-Path $media 'customize-windows/machine.psd1' | Should -Not -Exist
+        Join-Path $media 'customize-windows/Drivers' | Should -Not -Exist
+        [System.IO.File]::ReadAllText((Join-Path $media 'autounattend.xml')) | Should -Match '<ComputerName>PROMPT-PC</ComputerName>'
+    }
+
+    It 'refuses a folder that is not Windows install media, changing nothing' {
+        $folder = Join-Path $TestDrive 'not-media'
+        New-Item -ItemType Directory -Path $folder | Out-Null
+        { & $script:Script -Media $folder -MachineFile $script:NewMachine -LGPOExe $script:Lgpo } | Should -Throw '*not Windows install media*'
+        Get-ChildItem -LiteralPath $folder | Should -BeNullOrEmpty
+    }
+
+    It 'refuses media that does not exist' {
+        { & $script:Script -Media (Join-Path $TestDrive 'absent') -MachineFile $script:NewMachine -LGPOExe $script:Lgpo } | Should -Throw '*Cannot find the install media*'
+    }
+
+    It 'refuses to take the Driver set from the copy it is about to replace' {
+        $media = New-OldMedia 'self-media'
+        $self = Join-Path $TestDrive 'self-media.psd1'
+        Set-Content -LiteralPath $self -Value "@{ ComputerName = 'NEW-PC'; AccountName = 'newuser'; TimeZone = 'UTC'; Drivers = '$(Join-Path $media 'customize-windows/Drivers')' }"
+        { & $script:Script -Media $media -MachineFile $self -LGPOExe $script:Lgpo } | Should -Throw '*inside the install media*'
+        Join-Path $media 'customize-windows/Drivers/old/old.inf' | Should -Exist
+    }
+}
+
 Describe 'New-InstallMedia.ps1 safety' {
     It 'does not mistake LGPO.exe in an earlier staging folder for the one to copy' {
         $ast = [System.Management.Automation.Language.Parser]::ParseFile($script:Script, [ref]$null, [ref]$null)

@@ -1,5 +1,6 @@
 # Per-machine values and generated answer files hold names and keys; they stay off GitHub.
-machine.psd1
+machine*.psd1
+!machine.example.psd1
 autounattend.xml
 # Staging folders written by New-InstallMedia.ps1, and ISOs made from them.
 customize-windows/
