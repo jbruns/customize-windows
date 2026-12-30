@@ -1,4 +1,5 @@
-# Per-machine values. Copy to machine.psd1 (which git ignores), edit, and pass it to New-AnswerFile.ps1.
+# Per-machine values. Copy to machine.psd1, or to machine.<name>.psd1 to keep several machines side by side
+# (git ignores machine*.psd1), edit, and pass it to New-InstallMedia.ps1 or New-AnswerFile.ps1.
 # Put the copy in the customize-windows folder on the install media so FirstLogon.ps1 can read the product key.
 @{
     ComputerName = 'EXAMPLE-PC'

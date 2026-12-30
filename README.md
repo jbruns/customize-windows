@@ -30,7 +30,7 @@ Quiet and Protection live in the **Overlay**, a few text files of policy setting
 
 ### 1. Describe the machine
 
-Copy `machine.example.psd1` to `machine.psd1` and fill in the computer name, the account name, the time zone and, optionally, the product key. Git ignores `machine.psd1`. A computer name, account name or time zone left out is asked for in the next step; without a product key, activation is skipped.
+Copy `machine.example.psd1` to `machine.psd1` and fill in the computer name, the account name, the time zone and, optionally, the product key. Git ignores `machine.psd1`. To keep several machines side by side, name each file `machine.<name>.psd1` (git ignores those too) and pass the one you are building for as `-MachineFile` in the next step; the install media holds one machine at a time. A computer name, account name or time zone left out is asked for in the next step; without a product key, activation is skipped.
 
 The software installed in step 5 is the **Loadout**, listed in [`Loadout.psd1`](Loadout.psd1). Edit it now; the media gets a copy. To give this machine only part of it, set `LoadoutGroups` or `LoadoutSkip` in `machine.psd1`.
 
@@ -48,6 +48,16 @@ Set-ExecutionPolicy -Scope Process Bypass    # allows these scripts in this wind
 ```
 
 The script lists the USB disks, asks which one to use, and erases it only after you type `ERASE` and its number. It copies the ISO onto the stick unchanged (splitting the install image where FAT32 requires it), then adds the answer file and a `customize-windows` folder holding these scripts, the Overlay, `LGPO.exe` (downloaded from Microsoft), `machine.psd1` and the Driver set, if the machine has one.
+
+#### Reusing a stick for another machine
+
+A stick holds one machine at a time, but moving it to another needs no fresh build. With `-Media` and the stick's drive letter, the script replaces only the machine's part: the answer file and the `customize-windows` folder, including `machine.psd1` and the Driver set. Windows on the stick is left as it is, and nothing is erased:
+
+```powershell
+.\New-InstallMedia.ps1 -Media E:\ -MachineFile .\machine.laptop.psd1
+```
+
+It needs no elevation, and it also brings the stick's scripts and Overlay up to date. It refuses a drive that does not already hold Windows install media, and a Driver set that will not fit. Copy the stick's `customize-windows\machine.psd1` somewhere else first if it is the only copy of that machine file.
 
 ### 3. Install Windows
 
